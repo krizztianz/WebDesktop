@@ -1,0 +1,110 @@
+# Roadmap WebDesk
+
+Tujuan akhir: **kernel web desktop yang dapat dipakai ulang** — bukan sekadar
+template tampilan. Roadmap ini memisahkan fondasi yang sudah selesai dari
+pekerjaan yang menuju framework dan ekosistem aplikasi.
+
+## Fase 1 — Fondasi interaktif ✅
+
+- [x] Nuxt 4 SPA, Vue 3, Pinia, TypeScript strict
+- [x] Kontrak domain: app, window, settings, command, menu, session
+- [x] App registry dengan auto-discovery, lazy loading, dan registrasi runtime
+- [x] Window manager: drag, resize 8 arah, maximize, snap, minimize, cascade,
+      z-order, detach, session restore
+- [x] Shell: desktop, ikon, window frame, taskbar, start menu, clock/kalender,
+      context menu, command palette
+- [x] Tema: dark/light/system, 5 accent, 4 wallpaper, motion toggle
+- [x] Persistensi `localStorage` dengan namespace berversi
+- [x] Aplikasi bawaan: Welcome, Files, Notes, Calculator, Terminal, Settings
+- [x] Dokumentasi arsitektur, panduan app, dan roadmap
+
+**Definisi selesai:** pengguna dapat membuka, mengatur, dan menutup aplikasi;
+preferensi dan sesi bertahan setelah reload; developer dapat menambah app hanya
+dengan manifest + SFC.
+
+## Fase 2 — Kernel yang dapat dipakai ulang
+
+Fokus: memindahkan `core` + `stores/windows` menjadi paket yang tidak bergantung
+pada shell WebDesk.
+
+- [ ] Pisahkan `@webdesk/kernel` (types, registry, window manager, storage)
+- [ ] Adapter persistensi yang dapat diganti (localStorage, memory, IndexedDB)
+- [ ] Adapter tema yang tidak hard-coded ke `document.documentElement`
+- [ ] Command registry publik (bukan hanya `useDesktopCommands`)
+- [ ] Event bus kernel: `window:open`, `window:close`, `app:register`, dst.
+- [ ] Shell headless/komposabel: `<DesktopProvider>` + slot shell
+- [ ] API kompatibilitas dan versioning paket
+- [ ] Unit test untuk window manager, registry, dan storage
+
+**Definisi selesai:** proyek lain dapat menginstal kernel, mendaftarkan app, dan
+membangun shell sendiri tanpa menyalin kode WebDesk.
+
+## Fase 3 — App SDK & plugin
+
+Fokus: memberi aplikasi kemampuan setara aplikasi desktop native.
+
+- [ ] `@webdesk/sdk` dengan `defineDesktopApp` + typed context
+- [ ] File system abstraction (virtual FS + adapter OPFS/IndexedDB)
+- [ ] Dialog API: open/save file, confirm, prompt
+- [ ] Notifications dan badge taskbar
+- [ ] Clipboard dan drag-and-drop antar aplikasi
+- [ ] Settings API per aplikasi (skema + UI otomatis)
+- [ ] Plugin manifest: kontribusi app, command, menu, ikon, dan tema
+- [ ] Sandbox/izin untuk plugin pihak ketiga
+- [ ] Contoh plugin starter dan template `create-webdesk-app`
+
+**Definisi selesai:** developer pihak ketiga dapat membangun dan memasang app
+tanpa memodifikasi source shell.
+
+## Fase 4 — Pengalaman desktop lanjutan
+
+- [ ] Virtual desktop / workspace dengan indikator dan pintasan
+- [ ] Snap preview saat drag dan tiling layout (2×2, kolom)
+- [ ] Window grouping, tab di dalam window, dan restore group
+- [ ] Pinning app ke taskbar dan jump list
+- [ ] Pencarian global yang mengindeks isi Notes/Files
+- [ ] Multi-select ikon desktop dan operasi massal
+- [ ] Dukungan keyboard penuh: fokus window, Alt+Tab, snap via shortcut
+- [ ] Aksesibilitas: focus trap overlay, aria-live, kontras tinggi
+- [ ] Mobile/touch: gesture window dan taskbar adaptif
+- [ ] Multi-monitor (window placement per layar) bila API browser mendukung
+
+## Fase 5 — Ekosistem & distribusi
+
+- [ ] Marketplace/registry plugin (remote manifest)
+- [ ] PWA/offline dengan service worker dan pembaruan app
+- [ ] Tema komunitas dan token editor
+- [ ] Telemetry opsional yang privacy-first
+- [ ] Dokumentasi API tergenerate dari tipe
+- [ ] Contoh integrasi: embed desktop di dashboard, iframe app, Electron/Tauri
+
+## Backlog ide
+
+- Command palette dengan mode (`>` aksi, `@` app, `#` catatan)
+- Quick settings panel (volume, brightness, wifi — simulasi)
+- Widget desktop (clock besar, cuaca, sistem)
+- Wallpaper dinamis berbasis waktu
+- Animasi window yang lebih fisik (spring, momentum)
+- Sejarah clipboard dan emoji picker
+- Terminal dengan perintah yang benar-benar mengubah state desktop
+- Workspace persistence per pengguna (bukan hanya per browser)
+
+## Non-goals fase awal
+
+- Kompatibilitas penuh dengan ExtJS API.
+- Menjalankan aplikasi desktop native di browser.
+- Sinkronisasi cloud sebelum model data dan izin stabil.
+- SSR penuh untuk shell desktop (SPA adalah pilihan sadar).
+
+## Prinsip evolusi
+
+1. **Jangan pecahkan kontrak.** Perubahan `DesktopAppDefinition` dan
+   `DesktopWindowContext` harus kompatibel atau melalui versi baru.
+2. **Shell adalah konsumen pertama.** Fitur kernel harus bisa dipakai tanpa
+   komponen WebDesk.
+3. **Persistensi adalah adapter.** Jangan biarkan satu backend storage merembes
+   ke kernel.
+4. **Test sebelum abstraksi.** Ekstrak paket setelah perilaku terbukti, bukan
+   sebelum.
+5. **Dokumentasi bersama kode.** Setiap API publik baru harus punya contoh di
+   `docs/ADDING-APPS.md`.
