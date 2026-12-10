@@ -1,5 +1,62 @@
 # Status Pengembangan WebDesk
 
+## WD-001 — Fase 1: Hardening runtime
+
+**Status: VERIFIED** untuk cakupan Fase 1. Titik awal: `main` bersih di commit
+`c9827f8`, dengan suite Fase 0. Tujuan: memastikan data lama atau rusak,
+transisi jendela, dan loader yang gagal tidak merusak desktop.
+
+- **Persistensi:** Settings, Notes, dan sesi memulihkan data v1 per field/record.
+  Payload yang tidak bisa dipulihkan tidak menghalangi boot. Boot tidak
+  menimpa snapshot asal; record app yang belum tersedia tetap dibawa saat
+  sesi disimpan. `pagehide` dan unmount menyimpan pending changes; opt-out
+  dan reset membatalkannya. Keputusan dan batasan ada di
+  [ADR-001](adr/001-v1-storage-recovery.md).
+- **Window Manager:** geometri dipasang ke batas viewport, nilai non-finite
+  ditolak, dan stacking, ID, serta window aktif dijaga saat pemulihan.
+  Show Desktop menghormati `minimizable`, cascade mempertahankan ukuran
+  jendela non-resizable sejauh viewport memungkinkan, dan `closable` tetap
+  mengendalikan tombol shell. Close programatik mempertahankan kontrak lama.
+- **Registry dan hosting:** manifest divalidasi sebelum diterbitkan. Komponen
+  fungsi bisa ditandai `componentMode: 'eager'`; format loader lama tetap
+  berlaku. Override runtime memperbarui lookup reaktif. Loader atau render
+  yang gagal menampilkan fallback di jendelanya sendiri.
+
+**Perubahan file:** ditambahkan `app/core/windowGeometry.ts`,
+`app/components/desktop/DesktopAppHost.vue`, `tests/component/DesktopSession.test.ts`,
+`tests/component/DesktopWindow.test.ts`, `tests/e2e/recovery.spec.ts`, dan ADR-001.
+Diubah: core registry/manifest/storage/types, stores Windows/Settings/Notes,
+composable sesi dan command, frame/layer jendela, Settings, tes unit, README,
+dan dokumen terkait. Tidak ada file yang dihapus.
+
+**Dampak API dan data:** `componentMode` opsional; key dan format sesi v1
+dipertahankan. Registrasi yang sebelumnya menerima manifest tidak valid
+sekarang ditolak tanpa mengganti definisi yang sudah terdaftar. Tidak ada
+dependency baru atau perubahan versi. Fallback aplikasi membatasi dampak error
+render; aplikasi tetap berbagi runtime dan origin.
+
+| Verifikasi | Hasil |
+| --- | --- |
+| `npm test` | 20 tes Vitest lulus, termasuk geometri, registry, error komponen, pemulihan sesi, serialisasi gagal, opt-out, dan reset. |
+| `npm run typecheck` | Lulus. |
+| `npm run build` | Lulus; warning deprekasi Nuxt yang sama dengan baseline. |
+| `npm run test:e2e` | 11 tes Chromium lulus, termasuk boot dengan snapshot rusak, Notes parsial, versi sesi tak didukung, pagehide, dan viewport kecil. |
+| `git diff --check` | Lulus. |
+
+**Temuan yang masih terbuka:** `npm audit --omit=dev` tetap melaporkan 10
+advisory dari baseline. Temuan high mengenai `tar` masuk melalui rantai
+Nitro → `@vercel/nft` → `@mapbox/node-pre-gyp`; versi terpasang `7.5.24`
+terdampak. App desktop tidak menyediakan jalur unggah atau ekstraksi arsip.
+Audit juga mengaitkan `minimatch` dengan rantai `archiver`; opsi yang
+ditawarkan npm mengubah versi Nuxt di luar rentang proyek. Pembaruan
+dependensi tersebut memerlukan verifikasi terpisah. E2E lintas browser
+dan interaksi touch belum diuji pada iterasi ini.
+
+**Definition of Done:** regresi yang diketahui direproduksi lalu diproteksi
+oleh tes; data v1 tetap terbaca; suite dan build lulus. Langkah berikutnya
+adalah Fase 2: gunakan tes ini untuk memisahkan logika jendela deterministik
+dari adapter Pinia dan viewport browser.
+
 ## WD-000 — Baseline dan fondasi tes
 
 **Status: VERIFIED** untuk Fase 0. Tujuan: mengunci perilaku kritis versi `0.1.0`

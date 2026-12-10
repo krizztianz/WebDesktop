@@ -4,6 +4,12 @@
  * environments (tests, future SSR shells, tooling).
  */
 
+export function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
 export function readStorage<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback
 

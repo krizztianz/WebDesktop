@@ -1,9 +1,11 @@
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, provide, ref, watch, type InjectionKey } from 'vue'
 import { STORAGE_KEYS } from '~/core/constants'
-import { readStorage, removeStorage, writeStorage } from '~/core/storage'
-import type { PersistedSession } from '~/core/types'
+import { hasApp } from '~/core/registry'
+import { isPlainRecord, readStorage, removeStorage, writeStorage } from '~/core/storage'
 import { useSettingsStore } from '~/stores/settings'
-import { useWindowsStore } from '~/stores/windows'
+import { isV1Session, useWindowsStore } from '~/stores/windows'
+
+export const DESKTOP_SESSION_RESET: InjectionKey<() => void> = Symbol('webdesk:session-reset')
 
 /**
  * Boots the window session and persists layout changes with a short debounce.
@@ -16,40 +18,59 @@ export function useDesktopSession() {
 
   const booted = ref(false)
   let saveTimer: ReturnType<typeof setTimeout> | null = null
+  let unsupportedSession = false
+  let resetting = false
+  let unavailableWindows: Record<string, unknown>[] = []
+
+  function cancelPendingSave(): void {
+    if (saveTimer !== null) clearTimeout(saveTimer)
+    saveTimer = null
+  }
 
   function persistNow(): void {
-    if (!settings.restoreSession) return
-    writeStorage(STORAGE_KEYS.session, windows.serialize())
+    cancelPendingSave()
+    if (!settings.restoreSession || unsupportedSession || resetting) return
+
+    try {
+      const session = windows.serialize()
+      writeStorage(STORAGE_KEYS.session, {
+        ...session,
+        windows: [...session.windows, ...unavailableWindows],
+      })
+    } catch {
+      // A non-serializable app prop must not replace the last saved session.
+    }
   }
 
   function schedulePersist(): void {
-    if (!booted.value) return
-    if (saveTimer) clearTimeout(saveTimer)
+    if (!settings.restoreSession || unsupportedSession || resetting) return
+    cancelPendingSave()
     saveTimer = setTimeout(persistNow, 250)
   }
 
-  onMounted(() => {
-    if (settings.restoreSession) {
-      const saved = readStorage<PersistedSession | null>(
-        STORAGE_KEYS.session,
-        null,
-      )
+  function flushPendingSave(): void {
+    if (saveTimer !== null) persistNow()
+  }
 
-      if (saved) {
-        const restored = windows.hydrate(saved)
-        // A session that existed but lost all of its apps should not leave the
-        // user staring at an empty desktop without guidance.
-        if (restored === 0 && saved.windows.length > 0) {
-          windows.open('welcome', {}, { singleton: true })
-        }
-      } else {
-        windows.open('welcome', {}, { singleton: true })
-      }
-    } else {
-      windows.open('welcome', {}, { singleton: true })
+  provide(DESKTOP_SESSION_RESET, () => {
+    resetting = true
+    cancelPendingSave()
+  })
+
+  onMounted(() => {
+    const saved = readStorage<unknown>(STORAGE_KEYS.session, null)
+    unsupportedSession = isPlainRecord(saved) && 'version' in saved && saved.version !== 1
+    let showWelcome = true
+    if (settings.restoreSession && isV1Session(saved)) {
+      unavailableWindows = saved.windows.filter(isPlainRecord).filter(
+        (win) => typeof win.appId === 'string' && !hasApp(win.appId),
+      )
+      showWelcome = windows.hydrate(saved) === 0 && saved.windows.length > 0
     }
+    if (showWelcome) windows.open('welcome', {}, { singleton: true })
 
     booted.value = true
+    window.addEventListener('pagehide', flushPendingSave)
     watch(
       [() => windows.windows, () => windows.activeId],
       schedulePersist,
@@ -65,13 +86,17 @@ export function useDesktopSession() {
       if (enabled) {
         persistNow()
       } else {
+        cancelPendingSave()
+        unsupportedSession = false
+        unavailableWindows = []
         removeStorage(STORAGE_KEYS.session)
       }
     },
   )
 
   onBeforeUnmount(() => {
-    if (saveTimer) clearTimeout(saveTimer)
+    window.removeEventListener('pagehide', flushPendingSave)
+    flushPendingSave()
   })
 
   return { booted }

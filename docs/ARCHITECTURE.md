@@ -58,7 +58,7 @@ User click
                  └─ windows.push(DesktopWindow)
                       └─ WindowLayer (v-for) → DesktopWindow
                            ├─ provideWindowContext(...)
-                           └─ <Suspense> <component :is="app.component" />
+                           └─ DesktopAppHost → <Suspense> → komponen aplikasi
 ```
 
 `DesktopWindow` menyediakan konteks window-scoped melalui `provideWindowContext`.
@@ -83,9 +83,9 @@ Kontrak utama:
 
 ### `define.ts`
 
-Helper identitas untuk manifest. Ia memvalidasi `id` dan `name`, serta format id
-(`lowercase`, angka, dash). Manifest mengimpor dari sini — bukan dari registry —
-untuk menghindari circular import.
+Helper identitas untuk manifest. Ia memvalidasi format ID, nama, metadata,
+ukuran, kapabilitas, dan bentuk komponen. Manifest dan registrasi runtime
+memakai validator yang sama.
 
 ### `registry.ts`
 
@@ -93,9 +93,15 @@ untuk menghindari circular import.
   agar manifest ditemukan saat build.
 - `normalize()` mengisi default (`singleton: false`, `resizable: true`, dan
   seterusnya) dan membungkus loader dengan `defineAsyncComponent`.
-- `appList` adalah `shallowRef` yang diurutkan berdasarkan `order` lalu nama.
+- Map registry reaktif menjadi sumber daftar yang diurutkan berdasarkan `order`
+  lalu nama, sekaligus lookup individual dari jendela.
 - `registerApp(definition, { override })` mendukung registrasi runtime dan
-  mencegah id duplikat secara default.
+  mencegah id duplikat secara default. Discovery mempertahankan registrasi
+  pertama bila ada ID yang bertabrakan, dan memberi warning.
+- Komponen Vue objek bersifat eager. Manifest lama dengan fungsi tetap dianggap
+  loader; `componentMode: 'eager'` menandai functional component secara eksplisit.
+- `DesktopAppHost` menampilkan fallback di jendela yang gagal dimuat atau
+  dirender. Mengganti definisi lewat registry memuat komponen baru.
 
 ### `icons.ts`
 
@@ -133,9 +139,13 @@ Konsep penting:
   keadaan yang benar.
 - **Detach**: menyeret title bar jendela maximized/snapped mengembalikannya ke
   floating di bawah pointer.
-- **Session**: `serialize()` melakukan clone JSON dan dapat gagal pada props
-  melingkar. `hydrate()` memeriksa versi dan daftar app terdaftar serta
-  menyesuaikan ukuran/posisi, tetapi belum memvalidasi tiap record secara utuh.
+- **Session**: `serialize()` melakukan clone JSON. `hydrate()` memvalidasi tiap
+  record v1, memulihkan window yang masih dapat digunakan, membuat ulang ID
+  yang kosong/duplikat, dan memastikan window aktif tidak diminimalkan.
+- **Kapabilitas**: operasi resize dan minimize (termasuk Show Desktop)
+  menghormati flag masing-masing; maximize dan snap memerlukan `maximizable`.
+  `closable` mengatur tampilan kontrol shell. `close()` dan `closeAll()` tetap
+  operasi programatik agar aplikasi dapat menutup dirinya.
 
 API store yang dipakai shell:
 
@@ -143,7 +153,7 @@ API store yang dipakai shell:
 open(appId, props?, { title?, singleton? })
 close(id) · focus(id) · activate(id) · minimize(id) · restore(id)
 toggleMaximize(id) · snap(id, 'left' | 'right') · detach(id, x, y)
-setRect(id, rect) · setTitle(id, title) · setProps(id, patch)
+setRect(id, rect) · fitWorkspace() · setTitle(id, title) · setProps(id, patch)
 minimizeAll() · closeAll() · arrangeWindows()
 hydrate(session) · serialize()
 ```
@@ -181,7 +191,9 @@ dapat ditambahkan tanpa mengubah UI palette.
 - threshold 4px mencegah klik biasa dianggap drag,
 - resize tersedia dari 8 handle saat state `floating`,
 - pelepasan pointer di tepi atas = maximize, tepi kiri/kanan = snap,
-- batas gerak menjaga title bar tetap dapat dijangkau.
+- Window Manager menjaga geometri floating di dalam workspace, termasuk saat
+  viewport berubah. Viewport yang sempit boleh membatasi ukuran di bawah
+  `minSize`; `setRect()` menolak geometri non-finite.
 
 ## Tema dan appearance
 
@@ -204,17 +216,22 @@ hanya menimpa token tersebut. Mode `data-motion="off"` dan
 
 | Store | Key | Strategi |
 | --- | --- | --- |
-| Settings | `webdesk:v1:settings` | Tulis langsung setiap perubahan. |
-| Windows | `webdesk:v1:session` | Debounce 250ms setelah boot. |
-| Notes | `webdesk:v1:notes` | Deep watch. |
+| Settings | `webdesk:v1:settings` | Validasi per field; simpan saat preferensi berubah. |
+| Windows | `webdesk:v1:session` | Debounce 250 ms; flush pending save pada `pagehide` atau unmount. |
+| Notes | `webdesk:v1:notes` | Pulihkan record dengan teks yang dapat dibaca; simpan saat catatan berubah. |
 
 `useDesktopSession()`:
 
-- membaca session saat mount,
-- memulihkan jendela bila `restoreSession` aktif,
-- membuka Welcome bila belum ada session atau semua app dalam sesi valid hilang;
-  sesi valid yang sengaja kosong tetap kosong,
-- berhenti menyimpan saat `restoreSession` dimatikan dan menghapus session lama.
+- membaca sesi saat mount dan memulihkan jendela bila `restoreSession` aktif;
+- membuka Welcome bila tidak ada sesi yang dapat dipulihkan; sesi v1 yang
+  sengaja kosong tetap kosong;
+- mempertahankan record app yang belum terdaftar agar tersedia saat host yang
+  mengenal app itu berikutnya memulihkan sesi;
+- mempertahankan snapshot versi yang tidak dikenal dan snapshot terakhir bila
+  serialisasi gagal;
+- membatalkan pending save saat restore dimatikan atau Settings mereset desktop.
+
+Lihat [ADR-001](adr/001-v1-storage-recovery.md) untuk detail kebijakan pemulihan.
 
 ## Titik ekstensi
 
@@ -233,8 +250,8 @@ hanya menimpa token tersebut. Mode `data-motion="off"` dan
 - Belum ada file system nyata; Files adalah demo data.
 - Command palette belum menjadi registry publik; masih composable internal.
 - Props sesi harus JSON-serializable; penyimpanan hanya memulihkan metadata dan
-  layout jendela, bukan state komponen. `readStorage<T>()` mem-parsing JSON
-  tanpa memvalidasi schema. Lihat [temuan baseline](DEVELOPMENT-STATUS.md).
+  layout jendela. `readStorage<T>()` menangani parsing, sedangkan validasi skema
+  dilakukan di store atau runtime yang memiliki data tersebut.
 - Tes karakterisasi dan smoke test tersedia di [panduan pengujian](TESTING.md).
 - Belum ada dukungan multi-monitor, virtual desktop, atau drag antar jendela.
 

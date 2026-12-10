@@ -50,14 +50,15 @@ pusat yang perlu diedit.
 | `description` | – | Tooltip dan deskripsi di start menu/palette. |
 | `icon` | wajib | `{ name, accent? }` dari registry ikon. |
 | `component` | wajib | SFC atau `() => import('./X.vue')` (lazy). |
+| `componentMode` | inferensi | Fungsi tanpa mode dianggap loader. Gunakan `'eager'` untuk Vue functional component, atau `'lazy'` untuk menyatakan loader secara eksplisit. |
 | `defaultSize` | `760×500` | Ukuran awal, otomatis di-clamp ke viewport. |
 | `minSize` | `360×240` | Batas minimum resize. |
 | `singleton` | `false` | Bila `true`, membuka app memfokuskan window yang ada dan me-merge props. |
 | `showOnDesktop` | `false` | Tampilkan ikon di desktop. |
 | `showInLauncher` | `true` | Tampilkan di start menu dan command palette. |
-| `resizable` | `true` | Handle resize 8 arah. |
-| `closable` | `true` | Tombol close. |
-| `minimizable` | `true` | Tombol minimize. |
+| `resizable` | `true` | Handle resize 8 arah dan perubahan ukuran via operasi biasa. Jendela tetap dapat dipindah dan disesuaikan ke viewport. |
+| `closable` | `true` | Tombol close di shell. Aplikasi tetap bisa menutup dirinya dengan `win.close()`. |
+| `minimizable` | `true` | Minimize lewat kontrol jendela, taskbar, dan **Show the desktop**. |
 | `maximizable` | `true` | Tombol maximize dan snap. |
 | `category` | `'utilities'` | `system`, `productivity`, `utilities`, `media`, `development`. |
 | `keywords` | `[]` | Kata kunci pencarian tambahan. |
@@ -203,19 +204,22 @@ desktop.registerApp(
 )
 ```
 
-Registry bersifat reaktif, sehingga desktop, start menu, dan palette langsung
-diperbarui.
+Registry bersifat reaktif, sehingga desktop, start menu, palette, dan jendela
+yang sudah terbuka langsung memakai definisi baru. Registrasi gagal dengan
+`Error` bila definisinya tidak valid atau ID sudah terdaftar tanpa `override`.
+Override yang tidak valid mempertahankan definisi sebelumnya.
 
 ## 8. Tips & konvensi
 
 - Simpan state yang perlu bertahan di store sendiri dan gunakan key
   `webdesk:v1:<nama>`.
 - Jangan mengakses `localStorage` langsung; gunakan `app/core/storage.ts`.
-- Props window harus JSON-serializable karena ikut disimpan di session.
+- Props window harus JSON-serializable karena ikut disimpan di sesi. Bila
+  serialisasi gagal, snapshot terakhir tetap tersimpan; jendela tetap berjalan.
 - Gunakan `singleton: true` untuk app seperti Settings, dan biarkan `false` untuk
   app yang masuk akal dibuka berkali-kali (Notes, Terminal).
-- Sediakan empty state dan loading state; komponen dimuat lazy melalui
-  `<Suspense>`.
+- Sediakan empty state untuk data aplikasi. Shell menampilkan status loading
+  untuk komponen lazy dan fallback lokal jika komponen gagal dimuat atau dirender.
 - Pastikan UI tetap bisa dipakai pada lebar window minimum yang Anda tetapkan.
 - Uji dengan `npm run typecheck` dan buka app di browser.
 

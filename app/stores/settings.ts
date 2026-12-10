@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { ACCENTS, STORAGE_KEYS, WALLPAPERS } from '~/core/constants'
-import { readStorage, writeStorage } from '~/core/storage'
+import { isPlainRecord, readStorage, writeStorage } from '~/core/storage'
 import type {
   AccentId,
   DesktopSettings,
@@ -21,7 +21,7 @@ const DEFAULTS: DesktopSettings = {
 const THEMES: ThemeMode[] = ['dark', 'light', 'system']
 
 function isTheme(value: unknown): value is ThemeMode {
-  return THEMES.includes(value as ThemeMode)
+  return THEMES.some((theme) => theme === value)
 }
 
 function isAccent(value: unknown): value is AccentId {
@@ -33,10 +33,8 @@ function isWallpaper(value: unknown): value is WallpaperId {
 }
 
 export const useSettingsStore = defineStore('settings', () => {
-  const saved = readStorage<Partial<DesktopSettings>>(
-    STORAGE_KEYS.settings,
-    {},
-  )
+  const stored = readStorage<unknown>(STORAGE_KEYS.settings, null)
+  const saved = isPlainRecord(stored) ? stored : {}
 
   const theme = ref<ThemeMode>(isTheme(saved.theme) ? saved.theme : DEFAULTS.theme)
   const accent = ref<AccentId>(
@@ -79,7 +77,6 @@ export const useSettingsStore = defineStore('settings', () => {
         clock24h: clock24h.value,
       } satisfies DesktopSettings)
     },
-    { immediate: true },
   )
 
   function reset(): void {

@@ -49,6 +49,8 @@ export interface DesktopAppDefinition {
 
   /** SFC component, or a loader such as `() => import('./MyApp.vue')`. */
   component: DesktopAppComponent
+  /** Functions default to lazy loaders. Use `eager` for Vue functional components. */
+  componentMode?: 'eager' | 'lazy'
 
   defaultSize?: Size
   minSize?: Size
@@ -64,7 +66,7 @@ export interface DesktopAppDefinition {
   keywords?: string[]
   defaultProps?: Record<string, unknown>
 
-  /** Window capabilities. All default to `true`. */
+  /** Window controls. All default to `true`; `closable` only controls shell UI. */
   resizable?: boolean
   closable?: boolean
   minimizable?: boolean

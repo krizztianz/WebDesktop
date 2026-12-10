@@ -165,5 +165,5 @@ ke kondisi awal. Catatan tidak ikut terhapus saat reset tampilan.
 
 Versi `0.1.0` — fondasi interaktif selesai. Lihat roadmap untuk fase berikutnya:
 paket kernel terpisah, plugin system, App SDK, dan virtual desktop.
-Baseline refactor, temuan, dan urutan hardening tercatat di
+Baseline refactor dan hasil hardening runtime tercatat di
 [status pengembangan](docs/DEVELOPMENT-STATUS.md).

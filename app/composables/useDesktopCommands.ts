@@ -54,7 +54,7 @@ export function useDesktopCommands() {
       {
         id: 'action:minimize-all',
         label: 'Show the desktop',
-        description: 'Minimize every open window',
+        description: 'Minimize windows that allow it',
         group: 'Actions',
         icon: { name: 'minus' },
         keywords: ['minimize', 'desktop', 'hide', 'windows'],

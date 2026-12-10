@@ -4,9 +4,9 @@ Tujuan akhir: **kernel web desktop yang dapat dipakai ulang** — bukan sekadar
 template tampilan. Roadmap ini memisahkan fondasi yang sudah selesai dari
 pekerjaan yang menuju framework dan ekosistem aplikasi.
 
-> Daftar di bawah menyimpan roadmap produk awal. Urutan kerja refactor dimulai
-> dengan Fase 0 (baseline dan tes), dilanjutkan Fase 1 (hardening runtime)
-> sebelum ekstraksi paket. Lihat [status dan prioritas](DEVELOPMENT-STATUS.md).
+> Daftar di bawah menyimpan roadmap produk awal. Roadmap refactor memiliki
+> penomoran sendiri: Fase 0 (baseline dan tes) dan Fase 1 (hardening runtime)
+> mendahului Fase 2 (pemisahan kernel). Lihat [status refactor](DEVELOPMENT-STATUS.md).
 
 ## Fase 1 — Fondasi interaktif ✅
 

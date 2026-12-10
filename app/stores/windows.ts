@@ -7,11 +7,14 @@ import {
   WINDOW_MARGIN,
 } from '~/core/constants'
 import { getApp } from '~/core/registry'
+import { isPlainRecord } from '~/core/storage'
+import { fitWindowRect, isFiniteRect } from '~/core/windowGeometry'
 import type {
   DesktopAppDefinition,
   DesktopWindow,
   PersistedSession,
   Rect,
+  Size,
   WindowCapabilities,
   WindowLayout,
   WindowState,
@@ -31,19 +34,45 @@ function createWindowId(): string {
   return `win-${Date.now().toString(36)}-${idCounter.toString(36)}`
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), Math.max(min, max))
+function isWindowLayout(value: unknown): value is WindowLayout {
+  return LAYOUTS.some((layout) => layout === value)
 }
 
-function readWorkspace(): { width: number; height: number } {
+export function isV1Session(value: unknown): value is {
+  version: 1
+  activeId?: unknown
+  windows: unknown[]
+} {
+  return isPlainRecord(value) && value.version === 1 && Array.isArray(value.windows)
+}
+
+function readWorkspace(): Size {
   if (typeof window === 'undefined') {
     return { width: 1440, height: 840 }
   }
 
   return {
-    width: window.innerWidth,
-    height: Math.max(320, window.innerHeight - TASKBAR_HEIGHT),
+    width: Math.max(1, window.innerWidth),
+    height: Math.max(1, window.innerHeight - TASKBAR_HEIGHT),
   }
+}
+
+function minimumFor(app: DesktopAppDefinition | undefined): Size {
+  return app?.minSize ?? { width: MIN_WINDOW_WIDTH, height: MIN_WINDOW_HEIGHT }
+}
+
+function finiteOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function recoverRect(value: unknown, fallback: Rect, workspace: Size, minimum: Size): Rect {
+  if (!isPlainRecord(value)) return fallback
+  return fitWindowRect({
+    x: finiteOr(value.x, fallback.x),
+    y: finiteOr(value.y, fallback.y),
+    width: finiteOr(value.width, fallback.width),
+    height: finiteOr(value.height, fallback.height),
+  }, workspace, minimum)
 }
 
 function cloneWindows(windows: DesktopWindow[]): DesktopWindow[] {
@@ -77,24 +106,24 @@ export const useWindowsStore = defineStore('windows', () => {
     return windows.value.find((win) => win.id === id)
   }
 
-  function topVisibleId(excludeId?: string): string | null {
-    const candidate = [...windows.value]
-      .filter((win) => win.state !== 'minimized' && win.id !== excludeId)
-      .sort((a, b) => a.zIndex - b.zIndex)
-      .at(-1)
+  function topVisibleId(): string | null {
+    let top: DesktopWindow | undefined
+    for (const win of windows.value) {
+      if (win.state !== 'minimized' && (!top || win.zIndex >= top.zIndex)) top = win
+    }
+    return top?.id ?? null
+  }
 
-    return candidate?.id ?? null
+  function normalizeStack(): void {
+    const ordered = [...windows.value].sort((a, b) => a.zIndex - b.zIndex)
+    ordered.forEach((win, index) => {
+      win.zIndex = 11 + index
+    })
+    zCounter = 10 + ordered.length
   }
 
   function nextZ(): number {
-    // Normalise the z-index space before it can collide with shell overlays.
-    if (zCounter >= 5000) {
-      const ordered = [...windows.value].sort((a, b) => a.zIndex - b.zIndex)
-      ordered.forEach((win, index) => {
-        win.zIndex = 10 + index
-      })
-      zCounter = 10 + ordered.length
-    }
+    if (zCounter >= 5000) normalizeStack()
 
     zCounter += 1
     return zCounter
@@ -109,56 +138,28 @@ export const useWindowsStore = defineStore('windows', () => {
     }
   }
 
-  function defaultRect(app: DesktopAppDefinition): Rect {
-    const workspace = readWorkspace()
-    const maxWidth = Math.max(280, workspace.width - WINDOW_MARGIN * 2)
-    const maxHeight = Math.max(220, workspace.height - WINDOW_MARGIN * 2)
-    const minWidth = Math.min(
-      app.minSize?.width ?? MIN_WINDOW_WIDTH,
-      maxWidth,
-    )
-    const minHeight = Math.min(
-      app.minSize?.height ?? MIN_WINDOW_HEIGHT,
-      maxHeight,
-    )
-
-    const width = clamp(app.defaultSize?.width ?? 760, minWidth, maxWidth)
-    const height = clamp(app.defaultSize?.height ?? 500, minHeight, maxHeight)
-
-    const cascade = (windows.value.length % 7) * 26
-    const x = clamp(
-      Math.round((workspace.width - width) / 2) + cascade,
-      WINDOW_MARGIN,
-      Math.max(WINDOW_MARGIN, workspace.width - width - WINDOW_MARGIN),
-    )
-    const y = clamp(
-      Math.round((workspace.height - height) / 2.3) + cascade,
-      WINDOW_MARGIN,
-      Math.max(WINDOW_MARGIN, workspace.height - height - WINDOW_MARGIN),
-    )
-
-    return { x, y, width, height }
+  function defaultRect(app: DesktopAppDefinition, workspace: Size, index = windows.value.length): Rect {
+    const minimum = minimumFor(app)
+    const size = app.defaultSize ?? { width: 760, height: 500 }
+    const { width, height } = fitWindowRect({ x: 0, y: 0, ...size }, workspace, minimum, WINDOW_MARGIN)
+    const cascade = (index % 7) * 26
+    return fitWindowRect({
+      x: (workspace.width - width) / 2 + cascade,
+      y: (workspace.height - height) / 2.3 + cascade,
+      width,
+      height,
+    }, workspace, minimum, WINDOW_MARGIN)
   }
 
-  function fitRect(rect: Rect): Rect {
+  function fitWorkspace(): void {
     const workspace = readWorkspace()
-    const maxWidth = Math.max(280, workspace.width - WINDOW_MARGIN * 2)
-    const maxHeight = Math.max(220, workspace.height - WINDOW_MARGIN * 2)
-
-    const width = clamp(Number(rect.width) || 760, 240, maxWidth)
-    const height = clamp(Number(rect.height) || 500, 160, maxHeight)
-    const x = clamp(
-      Number(rect.x) || WINDOW_MARGIN,
-      WINDOW_MARGIN,
-      Math.max(WINDOW_MARGIN, workspace.width - width - WINDOW_MARGIN),
-    )
-    const y = clamp(
-      Number(rect.y) || WINDOW_MARGIN,
-      WINDOW_MARGIN,
-      Math.max(WINDOW_MARGIN, workspace.height - height - WINDOW_MARGIN),
-    )
-
-    return { x, y, width, height }
+    for (const win of windows.value) {
+      const minimum = minimumFor(getApp(win.appId))
+      win.rect = fitWindowRect(win.rect, workspace, minimum)
+      if (win.restoreRect) {
+        win.restoreRect = fitWindowRect(win.restoreRect, workspace, minimum)
+      }
+    }
   }
 
   function focus(id: string): void {
@@ -193,24 +194,26 @@ export const useWindowsStore = defineStore('windows', () => {
     }
 
     const singleton = options.singleton ?? app.singleton ?? false
+    const incoming = isPlainRecord(props) ? props : {}
     if (singleton) {
       const existing = windows.value.find((win) => win.appId === appId)
       if (existing) {
         // Merge props so singleton apps can be deep-linked into a new view
         // (for example, a file opening a specific note).
-        existing.props = { ...existing.props, ...props }
+        existing.props = { ...existing.props, ...incoming }
         activate(existing.id)
         return existing.id
       }
     }
 
-    const id = createWindowId()
+    let id = createWindowId()
+    while (findWindow(id)) id = createWindowId()
     const win: DesktopWindow = {
       id,
       appId,
       title: options.title ?? app.name,
-      props: { ...app.defaultProps, ...props },
-      rect: defaultRect(app),
+      props: { ...app.defaultProps, ...incoming },
+      rect: defaultRect(app, readWorkspace()),
       restoreRect: null,
       state: 'floating',
       preMinimizeState: null,
@@ -253,9 +256,7 @@ export const useWindowsStore = defineStore('windows', () => {
     const win = findWindow(id)
     if (!win || win.state !== 'minimized') return
 
-    win.state = win.preMinimizeState ?? 'floating'
-    win.preMinimizeState = null
-    focus(id)
+    activate(id)
   }
 
   function toggleMaximize(id: string): void {
@@ -266,11 +267,11 @@ export const useWindowsStore = defineStore('windows', () => {
     if (win.state === 'maximized') {
       win.state = 'floating'
       if (win.restoreRect) {
-        win.rect = fitRect(win.restoreRect)
+        win.rect = fitWindowRect(win.restoreRect, readWorkspace(), minimumFor(getApp(win.appId)))
       }
       win.restoreRect = null
     } else {
-      win.restoreRect = { ...win.rect }
+      win.restoreRect ??= { ...win.rect }
       win.state = 'maximized'
     }
 
@@ -278,6 +279,7 @@ export const useWindowsStore = defineStore('windows', () => {
   }
 
   function snap(id: string, side: 'left' | 'right'): void {
+    if (side !== 'left' && side !== 'right') return
     const win = findWindow(id)
     if (!win || !win.capabilities.maximizable) return
     if (win.state === 'minimized') return
@@ -295,34 +297,19 @@ export const useWindowsStore = defineStore('windows', () => {
    * it under the pointer. Called when the user starts dragging its title bar.
    */
   function detach(id: string, pointerX: number, pointerY: number): void {
+    if (!Number.isFinite(pointerX) || !Number.isFinite(pointerY)) return
     const win = findWindow(id)
     if (!win || win.state === 'floating' || win.state === 'minimized') return
 
-    const app = getApp(win.appId)
-    const fallback = app ? defaultRect(app) : win.rect
-    const base = win.restoreRect ?? fallback
     const workspace = readWorkspace()
+    const minimum = minimumFor(getApp(win.appId))
+    const base = fitWindowRect(win.restoreRect ?? win.rect, workspace, minimum)
 
-    const width = Math.min(
-      Math.max(base.width, 320),
-      Math.max(320, workspace.width - WINDOW_MARGIN * 2),
-    )
-    const height = Math.min(
-      Math.max(base.height, 220),
-      Math.max(220, workspace.height - WINDOW_MARGIN * 2),
-    )
-    const x = clamp(
-      Math.round(pointerX - width / 2),
-      WINDOW_MARGIN,
-      Math.max(WINDOW_MARGIN, workspace.width - width - WINDOW_MARGIN),
-    )
-    const y = clamp(
-      Math.round(pointerY - 22),
-      WINDOW_MARGIN,
-      Math.max(WINDOW_MARGIN, workspace.height - height - WINDOW_MARGIN),
-    )
-
-    win.rect = { x, y, width, height }
+    win.rect = fitWindowRect({
+      ...base,
+      x: pointerX - base.width / 2,
+      y: pointerY - 22,
+    }, workspace, minimum)
     win.state = 'floating'
     win.restoreRect = null
     focus(id)
@@ -330,14 +317,11 @@ export const useWindowsStore = defineStore('windows', () => {
 
   function setRect(id: string, rect: Rect): void {
     const win = findWindow(id)
-    if (!win) return
-
-    win.rect = {
-      x: Math.round(rect.x),
-      y: Math.round(rect.y),
-      width: Math.max(200, Math.round(rect.width)),
-      height: Math.max(120, Math.round(rect.height)),
-    }
+    if (!win || win.state !== 'floating' || !isFiniteRect(rect)) return
+    const next = win.capabilities.resizable
+      ? rect
+      : { ...win.rect, x: rect.x, y: rect.y }
+    win.rect = fitWindowRect(next, readWorkspace(), minimumFor(getApp(win.appId)))
   }
 
   function setTitle(id: string, title: string): void {
@@ -347,16 +331,16 @@ export const useWindowsStore = defineStore('windows', () => {
 
   function setProps(id: string, patch: Record<string, unknown>): void {
     const win = findWindow(id)
-    if (win) win.props = { ...win.props, ...patch }
+    if (win && isPlainRecord(patch)) win.props = { ...win.props, ...patch }
   }
 
   function minimizeAll(): void {
     for (const win of windows.value) {
-      if (win.state === 'minimized') continue
+      if (win.state === 'minimized' || !win.capabilities.minimizable) continue
       win.preMinimizeState = win.state
       win.state = 'minimized'
     }
-    activeId.value = null
+    activeId.value = topVisibleId()
   }
 
   function closeAll(): void {
@@ -373,81 +357,90 @@ export const useWindowsStore = defineStore('windows', () => {
     if (visible.length === 0) return
 
     const workspace = readWorkspace()
-    const width = Math.min(820, workspace.width - WINDOW_MARGIN * 2)
-    const height = Math.min(540, workspace.height - WINDOW_MARGIN * 2)
     const maxOffset = Math.max(0, Math.min(visible.length - 1, 6)) * 30
 
-    zCounter = 10
     visible.forEach((win, index) => {
       const offset = Math.min(index, 6) * 30
+      const minimum = minimumFor(getApp(win.appId))
+      const base = win.restoreRect ?? win.rect
+      const size = win.capabilities.resizable ? { width: 820, height: 540 } : base
+      const { width, height } = fitWindowRect({
+        x: 0, y: 0, width: size.width, height: size.height,
+      }, workspace, minimum, WINDOW_MARGIN)
       win.state = 'floating'
       win.restoreRect = null
-      win.rect = {
-        x: Math.max(
-          WINDOW_MARGIN,
-          Math.round(
-            (workspace.width - width) / 2 - maxOffset / 2 + offset,
-          ),
-        ),
-        y: Math.max(
-          WINDOW_MARGIN,
-          Math.round(
-            (workspace.height - height) / 2.6 - maxOffset / 2 + offset,
-          ),
-        ),
+      win.rect = fitWindowRect({
+        x: (workspace.width - width) / 2 - maxOffset / 2 + offset,
+        y: (workspace.height - height) / 2.6 - maxOffset / 2 + offset,
         width,
         height,
-      }
+      }, workspace, minimum, WINDOW_MARGIN)
       win.zIndex = nextZ()
     })
 
     activeId.value = visible.at(-1)?.id ?? null
   }
 
-  function hydrate(session: PersistedSession): number {
-    if (!session || session.version !== 1 || !Array.isArray(session.windows)) {
-      return 0
-    }
+  function hydrate(session: unknown): number {
+    if (!isV1Session(session)) return 0
 
     const restored: DesktopWindow[] = []
+    const used = new Set<string>()
+    const reserved = new Set<string>()
+    for (const raw of session.windows) {
+      if (isPlainRecord(raw) && typeof raw.id === 'string') reserved.add(raw.id)
+    }
+    const workspace = readWorkspace()
 
     for (const raw of session.windows) {
+      if (!isPlainRecord(raw) || typeof raw.appId !== 'string') continue
       const app = getApp(raw.appId)
       if (!app) continue
 
-      const state: WindowState =
-        raw.state === 'minimized' || LAYOUTS.includes(raw.state as WindowLayout)
-          ? raw.state
-          : 'floating'
-      const preMinimizeState: WindowLayout | null =
-        state === 'minimized' &&
-        LAYOUTS.includes(raw.preMinimizeState as WindowLayout)
-          ? (raw.preMinimizeState as WindowLayout)
-          : null
+      let id = typeof raw.id === 'string' ? raw.id : ''
+      if (!id || /\s/.test(id) || used.has(id)) {
+        do {
+          id = createWindowId()
+        } while (reserved.has(id) || used.has(id))
+      }
+      used.add(id)
+
+      const capabilities = capabilitiesFor(app)
+      let state: WindowState = isWindowLayout(raw.state) ? raw.state : 'floating'
+      const prior = isWindowLayout(raw.preMinimizeState) ? raw.preMinimizeState : 'floating'
+      if (raw.state === 'minimized') state = capabilities.minimizable ? 'minimized' : prior
+      if (!capabilities.maximizable && state !== 'minimized') state = 'floating'
+      const previousLayout = capabilities.maximizable ? prior : 'floating'
+      const minimum = minimumFor(app)
+      const fallback = defaultRect(app, workspace, restored.length)
+      const rect = recoverRect(raw.rect, fallback, workspace, minimum)
+      const restoreRect = isPlainRecord(raw.restoreRect)
+        ? recoverRect(raw.restoreRect, rect, workspace, minimum)
+        : null
+      const hasLayout = state === 'minimized' ? previousLayout !== 'floating' : state !== 'floating'
 
       restored.push({
-        id: raw.id || createWindowId(),
+        id,
         appId: raw.appId,
-        title: raw.title || app.name,
-        props: raw.props ?? {},
-        rect: fitRect(raw.rect),
-        restoreRect: raw.restoreRect ? fitRect(raw.restoreRect) : null,
+        title: typeof raw.title === 'string' ? raw.title : app.name,
+        props: isPlainRecord(raw.props) ? raw.props : { ...app.defaultProps },
+        rect: state === 'floating' ? restoreRect ?? rect : rect,
+        restoreRect: hasLayout ? restoreRect ?? { ...rect } : null,
         state,
-        preMinimizeState,
-        zIndex: Number(raw.zIndex) || 10,
-        createdAt: Number(raw.createdAt) || Date.now(),
-        capabilities: capabilitiesFor(app),
+        preMinimizeState: state === 'minimized' ? previousLayout : null,
+        zIndex: finiteOr(raw.zIndex, 10),
+        createdAt: finiteOr(raw.createdAt, Date.now()),
+        capabilities,
       })
     }
 
     windows.value = restored
-    zCounter = Math.max(10, ...restored.map((win) => win.zIndex))
+    normalizeStack()
 
     const savedActive = session.activeId
-    activeId.value =
-      savedActive && restored.some((win) => win.id === savedActive)
-        ? savedActive
-        : topVisibleId()
+    const active = typeof savedActive === 'string' ? findWindow(savedActive) : undefined
+    if (active && active.state !== 'minimized') focus(active.id)
+    else activeId.value = topVisibleId()
 
     return restored.length
   }
@@ -478,6 +471,7 @@ export const useWindowsStore = defineStore('windows', () => {
     snap,
     detach,
     setRect,
+    fitWorkspace,
     setTitle,
     setProps,
     minimizeAll,

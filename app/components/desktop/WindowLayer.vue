@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue'
 import { useWindowsStore } from '~/stores/windows'
 import DesktopWindow from './DesktopWindow.vue'
 
 const windows = useWindowsStore()
+
+onMounted(() => window.addEventListener('resize', windows.fitWorkspace))
+onBeforeUnmount(() => window.removeEventListener('resize', windows.fitWorkspace))
 </script>
 
 <template>

@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { STORAGE_KEYS } from '~/core/constants'
-import { readStorage, writeStorage } from '~/core/storage'
+import { isPlainRecord, readStorage, writeStorage } from '~/core/storage'
 
 export interface DesktopNote {
   id: string
@@ -84,16 +84,51 @@ function createId(): string {
     .slice(2, 7)}`
 }
 
-export const useNotesStore = defineStore('notes', () => {
-  const saved = readStorage<DesktopNote[] | null>(STORAGE_KEYS.notes, null)
-  const notes = ref<DesktopNote[]>(
-    Array.isArray(saved) ? saved : seedNotes(),
+function recoverNotes(saved: unknown): DesktopNote[] {
+  if (!Array.isArray(saved)) return seedNotes()
+
+  const reserved = new Set(
+    saved.filter(isPlainRecord).map((note) => note.id),
   )
+  const used = new Set<string>()
+  const recovered: DesktopNote[] = []
+  for (const raw of saved) {
+    if (!isPlainRecord(raw)) continue
+    const body = typeof raw.body === 'string' ? raw.body : raw.title
+    if (typeof body !== 'string') continue
+
+    let id = typeof raw.id === 'string' ? raw.id : ''
+    if (!id.trim() || used.has(id)) {
+      let index = recovered.length + 1
+      do {
+        id = `recovered-note-${index++}`
+      } while (reserved.has(id) || used.has(id))
+    }
+    used.add(id)
+
+    const createdAt = readTimestamp(raw.createdAt, 0)
+    recovered.push({
+      id,
+      body,
+      title: typeof raw.title === 'string' && raw.title.trim() ? raw.title : deriveTitle(body),
+      createdAt,
+      updatedAt: readTimestamp(raw.updatedAt, createdAt),
+    })
+  }
+  return recovered
+}
+
+function readTimestamp(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Math.abs(value) <= 8.64e15 ? value : fallback
+}
+
+export const useNotesStore = defineStore('notes', () => {
+  const notes = ref(recoverNotes(readStorage<unknown>(STORAGE_KEYS.notes, null)))
 
   watch(
     notes,
     (value) => writeStorage(STORAGE_KEYS.notes, value),
-    { deep: true, immediate: true },
+    { deep: true },
   )
 
   const sortedNotes = () => [...notes.value].sort((a, b) => b.updatedAt - a.updatedAt)

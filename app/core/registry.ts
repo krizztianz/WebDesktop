@@ -1,5 +1,5 @@
-import type { AsyncComponentLoader } from 'vue'
-import { computed, defineAsyncComponent, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, shallowReactive } from 'vue'
+import { defineDesktopApp, isRenderableComponent } from './define'
 import type { DesktopAppDefinition } from './types'
 
 /**
@@ -7,8 +7,7 @@ import type { DesktopAppDefinition } from './types'
  * --------------------
  * Built-in apps are discovered from `app/desktop/apps/<id>/app.ts` at build
  * time. New apps can also be registered at runtime through `registerApp()`.
- * The registry is deliberately framework-independent: it knows about app
- * metadata and lazy components, nothing about windows or Pinia.
+ * The registry adapts Vue components and does not depend on windows or Pinia.
  */
 
 const discovered = import.meta.glob<{ default: DesktopAppDefinition }>(
@@ -16,18 +15,35 @@ const discovered = import.meta.glob<{ default: DesktopAppDefinition }>(
   { eager: true },
 )
 
-const definitions = new Map<string, DesktopAppDefinition>()
-const appList = shallowRef<DesktopAppDefinition[]>([])
+const definitions = shallowReactive(new Map<string, DesktopAppDefinition>())
+const apps = computed(() =>
+  [...definitions.values()].sort(
+    (a, b) =>
+      (a.order ?? 1000) - (b.order ?? 1000) || a.name.localeCompare(b.name),
+  ),
+)
 
 function normalize(definition: DesktopAppDefinition): DesktopAppDefinition {
-  const component =
-    typeof definition.component === 'function'
-      ? defineAsyncComponent(definition.component as AsyncComponentLoader)
-      : definition.component
+  const { component, componentMode } = definition
+  const isLazy = typeof component === 'function' && componentMode !== 'eager'
 
   return {
     ...definition,
-    component,
+    component: isLazy
+      ? defineAsyncComponent(async () => {
+          // Legacy function definitions are loaders unless marked eager.
+          const load = component as () => Promise<unknown>
+          const result = await load()
+          const resolved = result && typeof result === 'object' && 'default' in result
+            ? result.default
+            : result
+          if (!isRenderableComponent(resolved)) {
+            throw new Error(`[webdesk] Invalid lazy component for "${definition.id}".`)
+          }
+          return resolved
+        })
+      : component,
+    componentMode: 'eager',
     category: definition.category ?? 'utilities',
     showOnDesktop: definition.showOnDesktop ?? false,
     showInLauncher: definition.showInLauncher ?? true,
@@ -40,17 +56,11 @@ function normalize(definition: DesktopAppDefinition): DesktopAppDefinition {
   }
 }
 
-function sortApps(apps: DesktopAppDefinition[]): DesktopAppDefinition[] {
-  return [...apps].sort(
-    (a, b) =>
-      (a.order ?? 1000) - (b.order ?? 1000) || a.name.localeCompare(b.name),
-  )
-}
-
 export function registerApp(
   definition: DesktopAppDefinition,
   options: { override?: boolean } = {},
 ): DesktopAppDefinition {
+  defineDesktopApp(definition)
   if (definitions.has(definition.id) && !options.override) {
     throw new Error(
       `[webdesk] An application with id "${definition.id}" is already registered.`,
@@ -59,7 +69,6 @@ export function registerApp(
 
   const normalized = normalize(definition)
   definitions.set(definition.id, normalized)
-  appList.value = sortApps([...definitions.values()])
   return normalized
 }
 
@@ -77,8 +86,6 @@ export function hasApp(id: string): boolean {
  * every launcher immediately.
  */
 export function useAppRegistry() {
-  const apps = computed(() => appList.value)
-
   return {
     apps,
     getApp,
@@ -97,5 +104,9 @@ for (const [path, module] of Object.entries(discovered)) {
     continue
   }
 
-  registerApp(module.default, { override: true })
+  try {
+    registerApp(module.default)
+  } catch (error) {
+    console.warn(`[webdesk] Skipping application manifest ${path}.`, error)
+  }
 }

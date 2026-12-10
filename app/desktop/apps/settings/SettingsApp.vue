@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, ref } from 'vue'
 import {
   Check,
   Info,
@@ -15,6 +15,7 @@ import { ACCENTS, DESK_VERSION, STORAGE_KEYS, WALLPAPERS } from '~/core/constant
 import { removeStorage } from '~/core/storage'
 import type { ThemeMode } from '~/core/types'
 import { useDesktop } from '~/composables/useDesktop'
+import { DESKTOP_SESSION_RESET } from '~/composables/useDesktopSession'
 import ToggleSwitch from '~/components/ui/ToggleSwitch.vue'
 import BrandMark from '~/components/desktop/BrandMark.vue'
 
@@ -23,6 +24,7 @@ type Section = 'appearance' | 'desktop' | 'about'
 const desktop = useDesktop()
 const windows = desktop.windows
 const settings = desktop.settings
+const cancelSessionSave = inject(DESKTOP_SESSION_RESET, undefined)
 
 const section = ref<Section>('appearance')
 const resetArmed = ref(false)
@@ -64,6 +66,7 @@ function requestReset(): void {
   }
 
   if (resetTimer) clearTimeout(resetTimer)
+  cancelSessionSave?.()
   removeStorage(STORAGE_KEYS.settings)
   removeStorage(STORAGE_KEYS.session)
   window.location.reload()

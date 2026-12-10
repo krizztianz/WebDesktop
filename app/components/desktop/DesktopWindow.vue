@@ -7,6 +7,7 @@ import type { DesktopWindow } from '~/core/types'
 import { provideWindowContext } from '~/composables/useWindowContext'
 import { useWindowsStore } from '~/stores/windows'
 import AppIcon from './AppIcon.vue'
+import DesktopAppHost from './DesktopAppHost.vue'
 
 const props = defineProps<{
   win: DesktopWindow
@@ -82,7 +83,7 @@ function cleanupDrag(): void {
   document.body.classList.remove('is-dragging')
   window.removeEventListener('pointermove', onDragMove)
   window.removeEventListener('pointerup', onDragEnd)
-  window.removeEventListener('pointercancel', onDragEnd)
+  window.removeEventListener('pointercancel', onDragCancel)
 }
 
 function startDrag(event: PointerEvent): void {
@@ -109,7 +110,7 @@ function startDrag(event: PointerEvent): void {
 
   window.addEventListener('pointermove', onDragMove)
   window.addEventListener('pointerup', onDragEnd)
-  window.addEventListener('pointercancel', onDragEnd)
+  window.addEventListener('pointercancel', onDragCancel)
   document.body.classList.add('is-dragging')
   event.preventDefault()
 }
@@ -154,16 +155,9 @@ function onDragMove(event: PointerEvent): void {
     deltaY = 0
   }
 
-  const maxX = Math.max(0, window.innerWidth - win.rect.width)
-  // Keep at least part of the title bar reachable when dragging downward.
-  const maxY = Math.max(
-    0,
-    window.innerHeight - TASKBAR_HEIGHT - 44,
-  )
-
   windows.setRect(props.win.id, {
-    x: Math.min(Math.max(originX + deltaX, 0), maxX),
-    y: Math.min(Math.max(originY + deltaY, 0), maxY),
+    x: originX + deltaX,
+    y: originY + deltaY,
     width: win.rect.width,
     height: win.rect.height,
   })
@@ -188,6 +182,10 @@ function onDragEnd(event: PointerEvent): void {
   }
 
   cleanupDrag()
+}
+
+function onDragCancel(event: PointerEvent): void {
+  if (drag.value?.pointerId === event.pointerId) cleanupDrag()
 }
 
 function onTitleDoubleClick(event: MouseEvent): void {
@@ -268,8 +266,8 @@ function onResizeMove(event: PointerEvent): void {
   const dy = event.clientY - state.startY
   const origin = state.rect
   const direction = state.direction
-  const maxWidth = Math.max(240, window.innerWidth)
-  const maxHeight = Math.max(160, window.innerHeight - TASKBAR_HEIGHT)
+  const maxWidth = Math.max(1, window.innerWidth)
+  const maxHeight = Math.max(1, window.innerHeight - TASKBAR_HEIGHT)
   const minWidth = Math.min(
     app.value?.minSize?.width ?? MIN_WINDOW_WIDTH,
     maxWidth,
@@ -309,13 +307,8 @@ function onResizeMove(event: PointerEvent): void {
     height += y
     y = 0
   }
-  if (x + width > window.innerWidth) width = window.innerWidth - x
-  if (y + height > window.innerHeight - TASKBAR_HEIGHT) {
-    height = window.innerHeight - TASKBAR_HEIGHT - y
-  }
-
-  width = Math.max(minWidth, width)
-  height = Math.max(minHeight, height)
+  if (x + width > maxWidth) width = maxWidth - x
+  if (y + height > maxHeight) height = maxHeight - y
 
   windows.setRect(props.win.id, { x, y, width, height })
 }
@@ -404,14 +397,19 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="window-body">
-      <Suspense v-if="app">
-        <component :is="app.component" v-bind="win.props" />
-        <template #fallback>
+      <DesktopAppHost v-if="app" :component="app.component" :app-props="win.props">
+        <template #loading>
           <div class="window-loading" role="status" aria-label="Loading application">
             <span class="window-loading__spinner" />
           </div>
         </template>
-      </Suspense>
+        <template #error>
+          <div class="window-missing" role="alert">
+            <AppIcon name="app-window" :size="44" />
+            <p>This application could not be loaded.</p>
+          </div>
+        </template>
+      </DesktopAppHost>
 
       <div v-else class="window-missing">
         <AppIcon name="app-window" :size="44" />
@@ -440,8 +438,8 @@ onBeforeUnmount(() => {
   position: absolute;
   display: flex;
   flex-direction: column;
-  min-width: 200px;
-  min-height: 120px;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 14px;

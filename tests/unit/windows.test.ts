@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerApp } from '~/core/registry'
 import { useWindowsStore } from '~/stores/windows'
 
 describe('window manager with the built-in registry', () => {
@@ -106,5 +107,93 @@ describe('window manager with the built-in registry', () => {
     windows.activate(second)
     expect(windows.activeId).toBe(second)
     expect(windows.visibleWindows.map((win) => win.id)).toEqual([second])
+  })
+
+  it('recovers partial v1 records with unique IDs and a visible active window', () => {
+    const windows = useWindowsStore()
+    expect(windows.hydrate({
+      version: 1,
+      activeId: 'same',
+      windows: [
+        null,
+        { id: 'same', appId: 'notes', state: 'minimized', zIndex: Number.MAX_VALUE },
+        { id: 'same', appId: 'calculator', rect: { x: 0, y: 0, width: 360, height: 540 } },
+        { appId: 'unknown' },
+      ],
+    })).toBe(2)
+    expect(new Set(windows.windows.map((win) => win.id)).size).toBe(2)
+    expect(windows.activeWindow).toMatchObject({
+      appId: 'calculator',
+      rect: { x: 0, y: 0, width: 360, height: 540 },
+    })
+    expect(windows.windows.every((win) => win.zIndex < 5000)).toBe(true)
+  })
+
+  it('ignores non-finite updates and honors resize and minimize capabilities', () => {
+    registerApp({
+      id: 'fixed-window-test',
+      name: 'Fixed window',
+      icon: { name: 'sparkles' },
+      component: { render: () => null },
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      closable: false,
+    })
+    const windows = useWindowsStore()
+    const fixed = windows.open('fixed-window-test')!
+    const original = { ...windows.findWindow(fixed)!.rect }
+    windows.setRect(fixed, { ...original, x: Number.NaN })
+    expect(windows.findWindow(fixed)?.rect).toEqual(original)
+    windows.setRect(fixed, { x: 80, y: 50, width: 200, height: 120 })
+    expect(windows.findWindow(fixed)?.rect).toEqual({ ...original, x: 80, y: 50 })
+    windows.toggleMaximize(fixed)
+    windows.snap(fixed, 'left')
+    windows.open('notes')
+    windows.arrangeWindows()
+    expect(windows.findWindow(fixed)?.rect).toMatchObject({
+      width: original.width, height: original.height,
+    })
+    windows.minimizeAll()
+    expect(windows.visibleWindows.map((win) => win.id)).toEqual([fixed])
+    expect(windows.activeId).toBe(fixed)
+    windows.close(fixed)
+    expect(windows.findWindow(fixed)).toBeUndefined()
+  })
+
+  it('fits windows and their restore geometry to a smaller workspace', () => {
+    const windows = useWindowsStore()
+    const id = windows.open('notes')!
+    windows.toggleMaximize(id)
+    vi.stubGlobal('window', { innerWidth: 180, innerHeight: 190 })
+    try {
+      windows.fitWorkspace()
+      windows.toggleMaximize(id)
+      windows.arrangeWindows()
+      const rect = windows.findWindow(id)!.rect
+      expect(rect.x).toBeGreaterThanOrEqual(0)
+      expect(rect.y).toBeGreaterThanOrEqual(0)
+      expect(rect.x + rect.width).toBeLessThanOrEqual(180)
+      expect(rect.y + rect.height).toBeLessThanOrEqual(130)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps distinct stack positions after repeated focus and cascade operations', () => {
+    const windows = useWindowsStore()
+    const hidden = windows.open('calculator')!
+    const notes = windows.open('notes')!
+    const files = windows.open('files')!
+    windows.minimize(hidden)
+    for (let i = 0; i < 5000; i++) windows.focus(i % 2 === 0 ? notes : files)
+
+    windows.arrangeWindows()
+    const stack = windows.windows.map((win) => win.zIndex)
+    expect(new Set(stack).size).toBe(3)
+    expect(Math.max(...stack)).toBeLessThan(5000)
+    expect(windows.activeId).toBe(files)
+    windows.close(files)
+    expect(windows.activeId).toBe(notes)
   })
 })
