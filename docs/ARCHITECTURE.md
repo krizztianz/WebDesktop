@@ -3,12 +3,18 @@
 Dokumen ini menjelaskan bagaimana WebDesk disusun, alur data utamanya, dan
 titik-titik ekstensi yang disiapkan untuk fase framework berikutnya.
 
+WebDesk saat ini adalah **monolit frontend modular berbasis manifest** di Nuxt SPA.
+Registry menggunakan Vue dan discovery Vite; Window Manager menggunakan Pinia dan
+ukuran viewport browser. Aplikasi dibangun bersama host dan berbagi runtime
+JavaScript, DOM, dan origin. Lazy loading, registrasi runtime, serta konteks Vue
+belum menyediakan deploy independen atau sandbox untuk aplikasi pihak ketiga.
+
 ## Prinsip
 
-1. **Kernel tidak tahu UI.** `app/core` hanya berisi kontrak, registry, ikon,
-   storage, dan konstanta. Tidak ada komponen Vue di dalamnya.
-2. **Shell tidak tahu isi aplikasi.** Shell hanya tahu `DesktopAppDefinition`
-   dan `DesktopWindow`. Aplikasi berkomunikasi lewat facade, bukan store global.
+1. **Core tidak bergantung pada komponen shell.** `app/core` masih memakai Vue
+   untuk tipe komponen, reaktivitas, dan lazy loading.
+2. **Shell merender aplikasi melalui kontrak.** Integrasi bawaan seperti aksi
+   New note masih dihubungkan langsung di `DesktopShell`.
 3. **Kontrak sebelum fitur.** Semua bentuk data penting punya tipe di
    `app/core/types.ts` supaya API stabil saat implementasi berubah.
 4. **Satu sumber kebenaran.** Daftar app ada di registry; daftar jendela ada di
@@ -21,7 +27,7 @@ titik-titik ekstensi yang disiapkan untuk fase framework berikutnya.
 ```text
 ┌──────────────────────────────────────────────────────────────┐
 │ Aplikasi (app/desktop/apps/*)                                │
-│  SFC + manifest. Hanya memakai useDesktop() & useWindowContext() │
+│  SFC + manifest · facade desktop · konteks jendela           │
 ├──────────────────────────────────────────────────────────────┤
 │ Shell (app/components/desktop/*)                             │
 │  DesktopSurface · WindowLayer/DesktopWindow · Taskbar         │
@@ -35,8 +41,9 @@ titik-titik ekstensi yang disiapkan untuk fase framework berikutnya.
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Arah dependensi selalu ke bawah. Aplikasi tidak mengimpor store windows secara
-langsung; ia memakai `useDesktop()` atau `useWindowContext()`.
+`useDesktop()` menyediakan operasi facade serta akses langsung ke store `windows`
+dan `settings` untuk kompatibilitas. `useWindowContext()` membatasi operasi ke
+instance jendela yang menaungi komponen. Notes memiliki store data sendiri.
 
 ## Alur membuka aplikasi
 
@@ -116,9 +123,9 @@ State:
 
 Konsep penting:
 
-- **Z-index** dinormalisasi saat mendekati `5000`, sehingga tidak bertabrakan
-  dengan overlay shell (taskbar 1000, start/clock 2000, context menu 4000,
-  command palette 6000).
+- **Z-index** dinormalisasi saat counter mencapai `5000`. Z-index internal
+  jendela berada dalam stacking context `WindowLayer` (`z-index: 10`); urutan
+  terhadap taskbar dan overlay mengikuti z-index layer masing-masing.
 - **Layout** terdiri dari `floating`, `maximized`, `snapped-left`,
   `snapped-right`, plus state `minimized`.
 - `restoreRect` menyimpan posisi floating sebelum maximize/snap.
@@ -126,9 +133,9 @@ Konsep penting:
   keadaan yang benar.
 - **Detach**: menyeret title bar jendela maximized/snapped mengembalikannya ke
   floating di bawah pointer.
-- **Session**: `serialize()` melakukan clone JSON untuk membuang proxy Vue dan
-  memastikan props serializable; `hydrate()` memvalidasi versi, app yang masih
-  terdaftar, serta memperbaiki rect agar tetap berada di viewport.
+- **Session**: `serialize()` melakukan clone JSON dan dapat gagal pada props
+  melingkar. `hydrate()` memeriksa versi dan daftar app terdaftar serta
+  menyesuaikan ukuran/posisi, tetapi belum memvalidasi tiap record secara utuh.
 
 API store yang dipakai shell:
 
@@ -205,7 +212,8 @@ hanya menimpa token tersebut. Mode `data-motion="off"` dan
 
 - membaca session saat mount,
 - memulihkan jendela bila `restoreSession` aktif,
-- membuka Welcome bila belum ada session atau semua app hilang,
+- membuka Welcome bila belum ada session atau semua app dalam sesi valid hilang;
+  sesi valid yang sengaja kosong tetap kosong,
 - berhenti menyimpan saat `restoreSession` dimatikan dan menghapus session lama.
 
 ## Titik ekstensi
@@ -224,8 +232,10 @@ hanya menimpa token tersebut. Mode `data-motion="off"` dan
 
 - Belum ada file system nyata; Files adalah demo data.
 - Command palette belum menjadi registry publik; masih composable internal.
-- Session menyimpan props apa adanya, sehingga props harus JSON-serializable.
-- Belum ada test otomatis; verifikasi saat ini manual di browser + `typecheck`.
+- Props sesi harus JSON-serializable; penyimpanan hanya memulihkan metadata dan
+  layout jendela, bukan state komponen. `readStorage<T>()` mem-parsing JSON
+  tanpa memvalidasi schema. Lihat [temuan baseline](DEVELOPMENT-STATUS.md).
+- Tes karakterisasi dan smoke test tersedia di [panduan pengujian](TESTING.md).
 - Belum ada dukungan multi-monitor, virtual desktop, atau drag antar jendela.
 
 Rencana mengatasi batasan ini ada di [`ROADMAP.md`](ROADMAP.md).

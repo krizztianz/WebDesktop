@@ -6,6 +6,10 @@ dist
 .nitro
 .cache
 
+# Test artifacts
+playwright-report/
+test-results/
+
 # Node
 node_modules
 *.log

@@ -1,0 +1,59 @@
+# Status Pengembangan WebDesk
+
+## WD-000 — Baseline dan fondasi tes
+
+**Status: VERIFIED** untuk Fase 0. Tujuan: mengunci perilaku kritis versi `0.1.0`
+sebelum mengubah runtime. Build Nuxt SPA, facade, enam aplikasi, dan tiga key
+`webdesk:v1:*` tetap memakai implementasi yang sama.
+
+### Baseline dan keputusan
+
+- Workspace bukan repositori Git, sehingga `git status --short` tidak bisa
+  menilai perubahan lokal. Tidak ada commit atau perubahan versi.
+- Nuxt `4.7.1`, Vue `3.5.47`, Pinia `4.1.0`, dan TypeScript `5.9.3` terpasang
+  dari lockfile. Typecheck dan build lulus sebelum dan sesudah perubahan.
+- Tes berjalan melalui Vite/Vue dan Pinia yang sudah dipakai host; tidak perlu
+  memindahkan kode, membuat paket baru, atau membuka API khusus tes. E2E menguji
+  hasil build yang sama dengan artefak produksi.
+- `useDesktop()` serta `useWindowContext()` adalah titik integrasi aplikasi.
+  Registry dan Window Manager adalah antarmuka tingkat rendah; facade masih
+  mengekspos store. Pemetaan lapisan ada di [arsitektur](ARCHITECTURE.md).
+
+### Perubahan dan verifikasi
+
+- Ditambahkan: `vitest.config.ts`, `playwright.config.ts`, empat file tes
+  di `tests/`, `docs/TESTING.md`, dan laporan ini.
+- Diubah: `package.json`, `package-lock.json`, `.gitignore`, `README.md`,
+  `docs/ARCHITECTURE.md`, `docs/ADDING-APPS.md`, dan `docs/ROADMAP.md`.
+- File dihapus: tidak ada. Dampak API, persistensi, tampilan, dan kompatibilitas
+  aplikasi: tidak ada perubahan runtime. Dependency baru hanya untuk tes.
+
+| Verifikasi | Hasil |
+| --- | --- |
+| `npm ci --no-audit --no-fund` | Lulus di salinan workspace bersih; di workspace asli sempat gagal `EBUSY` pada file TypeScript. |
+| `npm run typecheck` | Lulus. |
+| `npm test` | 10 tes lulus: registry, alur Window Manager, dan aktivasi `DesktopIcon`. |
+| `npm run build` | Lulus; warning deprekasi `css.devSourcemap` sudah ada pada baseline. |
+| `npx playwright install chromium` dan `npm run test:e2e` | 5 tes lulus: startup/Start/Calculator, palette/Settings/sesi, Files/Notes, Terminal/taskbar, dan drag/resize/snap. Tes geometri juga lulus 5 kali berturut-turut setelah pengukuran menunggu transisi pembukaan. |
+| `npm audit --omit=dev` | Melaporkan 10 advisory (1 high, 9 moderate). Perlu triase berdasarkan dependensi yang efektif digunakan; pemeriksaan ini bukan bukti keterpaparan runtime. |
+
+Matriks browser selain Chromium, touch, dan seluruh jalur aksesibilitas belum
+diverifikasi. Cakupan Fase 0 adalah smoke test dan karakterisasi jalur kritis.
+
+### Temuan dan urutan Fase 1
+
+| Prioritas | Bukti | Urutan implementasi |
+| --- | --- | --- |
+| P0 | Probe Chromium dengan key sesi berisi `{"version":1}`, daftar `[null]`, atau window tanpa `rect` menghasilkan layar Nuxt 500. Setting JSON `null` juga menghasilkan 500; Notes berisi `[null]` gagal saat dibuka. | Tambah tes pemulihan; validasi payload v1, pulihkan record yang sah, dan lindungi data lama serta sesi yang sengaja kosong. |
+| P1 | `serialize()` mem-clone dengan JSON sebelum `writeStorage()` yang ber-guard. Props sirkular dapat melempar; debounce hanya dibatalkan saat unmount. | Tangani kegagalan serialisasi dengan mempertahankan sesi tersimpan yang valid. Uji flush pending save pada keluar halaman serta interaksinya dengan reset dan opt-out. |
+| P1 | `hydrate()` menerima ID duplikat dan dapat memilih window aktif yang diminimalkan. `setRect()` tidak menolak `NaN`; batas minimum workspace berbeda antar operasi. | Uji invariant ID/active/z-order dan geometri di viewport kecil serta setelah refresh, lalu satukan aturan pada operasi yang relevan. |
+| P1 | `minimize()` memeriksa capability, sementara `minimizeAll()` dan `close()` tidak konsisten dengan kontrol UI terkait. | Karakterisasi semua jalur dan definisikan semantik capability sebelum mengubahnya. |
+| P1 | `registerApp()` tidak memanggil validasi manifest, discovery mengizinkan override, dan semua komponen fungsi dianggap loader. `Suspense` menampilkan loading tanpa fallback error aplikasi. | Validasi registry, pertahankan format loader lama sambil memberi representasi eager eksplisit, lalu uji kontainmen kegagalan loader. |
+| P1 | Audit dependensi produksi melaporkan advisory. | Triase relevansi dan opsi pembaruan kompatibel sebelum menyatakan siap produksi. |
+| P2 | Core masih memakai Vue/Vite; store memakai browser dan facade mengekspos store mentah. | Ekstrak logika deterministik dan port secara bertahap setelah tes hardening stabil. |
+
+**Definition of Done Fase 0:** baseline dapat diinstal, diperiksa tipenya,
+dibangun dan dijalankan di browser; jalur kritis memiliki tes otomatis dan
+defek yang terkonfirmasi sudah tercatat. Hardening Fase 1 dimulai dari
+pemulihan storage: buat tes yang mereproduksi 500 dengan storage terisolasi,
+kemudian perbaiki pembacaan serta pemulihan data v1.

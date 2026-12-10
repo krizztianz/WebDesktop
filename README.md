@@ -28,7 +28,7 @@ tema, dan aplikasi bawaan. Dibangun dengan **Nuxt 4**, **Vue 3**, dan **Pinia**.
 ## Menjalankan
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -40,6 +40,10 @@ Buka <http://localhost:3000>.
 | `npm run build` | Build produksi |
 | `npm run preview` | Pratinjau hasil build |
 | `npm run typecheck` | Pemeriksaan tipe Vue/Nuxt |
+| `npm test` | Tes karakterisasi dan komponen dengan Vitest |
+| `npm run test:e2e` | Smoke test Chromium terhadap build produksi |
+
+Setup browser dan cara menjalankan semua verifikasi ada di [panduan pengujian](docs/TESTING.md).
 
 > Nuxt DevTools dimatikan secara default agar tidak menutupi shell.
 > Jalankan `NUXT_DEVTOOLS=1 npm run dev` bila ingin mengaktifkannya.
@@ -104,7 +108,7 @@ import { defineDesktopApp } from '~/core/define'
 export default defineDesktopApp({
   id: 'hello',
   name: 'Hello',
-  description: 'Aplikasi pertama saya.',
+  description: 'My first WebDesk app.',
   icon: { name: 'sparkles', accent: '#8b7bff' },
   component: () => import('./HelloApp.vue'),
   defaultSize: { width: 640, height: 420 },
@@ -126,7 +130,7 @@ const win = useWindowContext()
   <div class="app-root app-scroll">
     <div style="padding: 24px">
       <h1>Hello, WebDesk!</h1>
-      <button class="ui-button" @click="win.close()">Tutup</button>
+      <button class="ui-button" @click="win.close()">Close</button>
     </div>
   </div>
 </template>
@@ -161,3 +165,5 @@ ke kondisi awal. Catatan tidak ikut terhapus saat reset tampilan.
 
 Versi `0.1.0` — fondasi interaktif selesai. Lihat roadmap untuk fase berikutnya:
 paket kernel terpisah, plugin system, App SDK, dan virtual desktop.
+Baseline refactor, temuan, dan urutan hardening tercatat di
+[status pengembangan](docs/DEVELOPMENT-STATUS.md).

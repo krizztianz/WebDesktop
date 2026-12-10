@@ -4,6 +4,10 @@ Tujuan akhir: **kernel web desktop yang dapat dipakai ulang** — bukan sekadar
 template tampilan. Roadmap ini memisahkan fondasi yang sudah selesai dari
 pekerjaan yang menuju framework dan ekosistem aplikasi.
 
+> Daftar di bawah menyimpan roadmap produk awal. Urutan kerja refactor dimulai
+> dengan Fase 0 (baseline dan tes), dilanjutkan Fase 1 (hardening runtime)
+> sebelum ekstraksi paket. Lihat [status dan prioritas](DEVELOPMENT-STATUS.md).
+
 ## Fase 1 — Fondasi interaktif ✅
 
 - [x] Nuxt 4 SPA, Vue 3, Pinia, TypeScript strict

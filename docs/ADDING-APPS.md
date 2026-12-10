@@ -22,7 +22,7 @@ import { defineDesktopApp } from '~/core/define'
 export default defineDesktopApp({
   id: 'hello',
   name: 'Hello',
-  description: 'Aplikasi pertama saya.',
+  description: 'My first WebDesk app.',
   icon: { name: 'sparkles', accent: '#8b7bff' },
   component: () => import('./HelloApp.vue'),
   defaultSize: { width: 640, height: 420 },
@@ -78,7 +78,7 @@ const desktop = useDesktop()
 
 onMounted(() => {
   // Opsional: ubah judul window setelah data dimuat.
-  win.setTitle('Hello — siap')
+  win.setTitle('Hello — ready')
 })
 </script>
 
@@ -87,14 +87,14 @@ onMounted(() => {
     <div style="padding: 24px; display: grid; gap: 16px">
       <h1 style="margin: 0">Hello, WebDesk!</h1>
       <p class="app-muted" style="margin: 0">
-        Ini aplikasi WebDesk pertama saya.
+        This is my first WebDesk app.
       </p>
 
       <div style="display: flex; gap: 8px">
         <button class="ui-button ui-button--primary" @click="desktop.openApp('notes')">
-          Buka Notes
+          Open Notes
         </button>
-        <button class="ui-button" @click="win.close()">Tutup</button>
+        <button class="ui-button" @click="win.close()">Close</button>
       </div>
     </div>
   </div>
@@ -151,12 +151,12 @@ desktop.hasApp('files')      // cek registrasi
 desktop.apps.value           // daftar reaktif semua app
 ```
 
-Untuk operasi window yang lebih spesifik:
+Gunakan operasi yang tersedia langsung di facade:
 
 ```ts
-desktop.windows.minimizeAll()
-desktop.windows.arrangeWindows()
-desktop.windows.focusWindow(id) // alias windows.focus
+desktop.minimizeAll()
+desktop.arrangeWindows()
+desktop.focusWindow(id) // tidak mengembalikan window yang diminimalkan
 ```
 
 ## 6. Ikon
@@ -177,7 +177,7 @@ Ikon kustom:
 
 ```ts
 import { registerAppIcon } from '~/core/icons'
-import MyIcon from '@lucide/vue/MyIcon'
+import { Sparkles as MyIcon } from '@lucide/vue'
 
 registerAppIcon('my-icon', MyIcon)
 ```
@@ -227,4 +227,4 @@ diperbarui.
 | Error circular import | Manifest mengimpor dari `~/core/registry`; gunakan `~/core/define`. |
 | Props hilang setelah reload | Props tidak JSON-serializable. |
 | `useWindowContext()` melempar error | Komponen dibuka di luar `DesktopWindow` (mis. saat test/preview). |
-| Ikon kosong | Nama ikon tidak terdaftar; tambahkan lewat `registerAppIcon`. |
+| Ikon tampil sebagai Sparkles | Nama ikon tidak terdaftar; periksa key atau daftarkan ikon lewat `registerAppIcon`. |
