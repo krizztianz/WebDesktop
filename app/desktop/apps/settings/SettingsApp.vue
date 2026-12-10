@@ -66,9 +66,9 @@ function requestReset(): void {
   }
 
   if (resetTimer) clearTimeout(resetTimer)
-  cancelSessionSave?.()
+  if (cancelSessionSave) cancelSessionSave()
+  else removeStorage(STORAGE_KEYS.session)
   removeStorage(STORAGE_KEYS.settings)
-  removeStorage(STORAGE_KEYS.session)
   window.location.reload()
 }
 

@@ -1,9 +1,10 @@
+import { isPlainRecord, isV1Session } from '@webdesk/kernel'
 import { onBeforeUnmount, onMounted, provide, ref, watch, type InjectionKey } from 'vue'
+import { desktopStorage } from '~/adapters/browserStorage'
 import { STORAGE_KEYS } from '~/core/constants'
 import { hasApp } from '~/core/registry'
-import { isPlainRecord, readStorage, removeStorage, writeStorage } from '~/core/storage'
 import { useSettingsStore } from '~/stores/settings'
-import { isV1Session, useWindowsStore } from '~/stores/windows'
+import { useWindowsStore } from '~/stores/windows'
 
 export const DESKTOP_SESSION_RESET: InjectionKey<() => void> = Symbol('webdesk:session-reset')
 
@@ -12,7 +13,7 @@ export const DESKTOP_SESSION_RESET: InjectionKey<() => void> = Symbol('webdesk:s
  * Keeping this in a composable means a host (or future test harness) can opt
  * out of persistence entirely.
  */
-export function useDesktopSession() {
+export function useDesktopSession(storage = desktopStorage) {
   const windows = useWindowsStore()
   const settings = useSettingsStore()
 
@@ -33,7 +34,7 @@ export function useDesktopSession() {
 
     try {
       const session = windows.serialize()
-      writeStorage(STORAGE_KEYS.session, {
+      storage.write(STORAGE_KEYS.session, {
         ...session,
         windows: [...session.windows, ...unavailableWindows],
       })
@@ -55,10 +56,11 @@ export function useDesktopSession() {
   provide(DESKTOP_SESSION_RESET, () => {
     resetting = true
     cancelPendingSave()
+    storage.remove(STORAGE_KEYS.session)
   })
 
   onMounted(() => {
-    const saved = readStorage<unknown>(STORAGE_KEYS.session, null)
+    const saved = storage.read<unknown>(STORAGE_KEYS.session, null)
     unsupportedSession = isPlainRecord(saved) && 'version' in saved && saved.version !== 1
     let showWelcome = true
     if (settings.restoreSession && isV1Session(saved)) {
@@ -89,7 +91,7 @@ export function useDesktopSession() {
         cancelPendingSave()
         unsupportedSession = false
         unavailableWindows = []
-        removeStorage(STORAGE_KEYS.session)
+        storage.remove(STORAGE_KEYS.session)
       }
     },
   )

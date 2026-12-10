@@ -1,5 +1,49 @@
 # Status Pengembangan WebDesk
 
+## WD-002 — Fase 2: Kernel headless dan adapter
+
+**Status: VERIFIED** untuk cakupan Fase 2. Baseline: Fase 1 terverifikasi
+dan di-commit sebagai `0142dd5`. Tujuan: host selain Nuxt dapat memakai
+Window Manager dan registry yang sama tanpa Vue, Pinia, atau DOM.
+
+- Kernel diekstrak ke workspace privat `@webdesk/kernel`. Metadata aplikasi,
+  viewport, clock, dan ID dihubungkan melalui port; state Pinia memakai
+  transisi kernel langsung.
+- Runtime mengisolasi state, command, dan listener antar instance. Nuxt
+  mengekspos kontribusi Command Palette dan event `window:open`/`window:close`
+  lewat facade lama dengan API tambahan.
+- Host Nuxt memakai adapter viewport, `localStorage`, dan appearance.
+  Host Node memakai memory storage dan memulihkan sesi v1 tanpa renderer.
+  Lihat [ADR-002](adr/002-headless-kernel-workspace.md).
+
+**File:** ditambahkan `packages/kernel/`, `app/adapters/`, `examples/headless.mjs`,
+`tests/unit/kernel.test.ts`, `tests/component/DesktopRuntime.test.ts`,
+dan ADR-002. Implementasi transisi dari `app/stores/windows.ts` dan
+`app/core/windowGeometry.ts` dipindahkan ke kernel; store lama menjadi adapter.
+Integrasi facade, registry Vue, tema, sesi, lockfile, dan dokumentasi diperbarui.
+
+**Dampak:** API manifest dan operasi jendela yang ada tetap berlaku; penyimpanan
+mempertahankan key dan schema v1. Tidak ada dependency eksternal baru, publikasi
+paket, atau perubahan akses/isolasi keamanan untuk app pihak ketiga.
+
+| Verifikasi | Hasil |
+| --- | --- |
+| `npm ci --no-audit --no-fund` | Lulus di salinan bersih dengan workspace kernel. |
+| `npm run typecheck:kernel` dan `npm run typecheck` | Keduanya lulus. |
+| `npm run example:headless` | Lulus: command pembuka berjalan di Node dan sesi berhasil dipulihkan di instance kedua. |
+| `npm test` | 26 tes lulus, termasuk isolasi instance, cleanup event, registry command, dan adapter. |
+| `npm run build` dan `npm run test:e2e` | Build lulus dengan warning deprekasi CSS baseline; 11 tes Chromium lulus. |
+| `git diff --check` | Lulus. |
+
+**Batasan:** IndexedDB belum diimplementasikan karena port saat ini sinkron;
+paket kernel masih privat dan sumbernya TypeScript. Audit dependency dari
+Fase 1 tetap terbuka; cross-browser/touch belum diverifikasi.
+
+**Definition of Done:** kernel tanpa dependensi framework berjalan di host
+Node dan Nuxt, instance dapat dipisah, dan perilaku serta sesi v1 terlindungi
+oleh tes. Tahap selanjutnya: Fase 3, menstabilkan kontrak App SDK dan lifecycle
+aplikasi di atas runtime ini.
+
 ## WD-001 — Fase 1: Hardening runtime
 
 **Status: VERIFIED** untuk cakupan Fase 1. Titik awal: `main` bersih di commit

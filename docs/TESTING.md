@@ -5,8 +5,10 @@ Gunakan lockfile untuk instalasi yang reproduktif:
 
 ```bash
 npm ci
+npm run typecheck:kernel
 npm run typecheck
 npm test
+npm run example:headless
 npx playwright install chromium
 npm run build
 npm run test:e2e
@@ -14,6 +16,9 @@ npm run test:e2e
 
 - **Vitest** menguji registry dan Window Manager dengan discovery Vite asli.
   Tes store memakai Pinia baru dan waktu tetap tanpa meluncurkan browser.
+- **Kernel headless** diperiksa dengan konfigurasi TypeScript tanpa library DOM
+  atau tipe Node. `npm run example:headless` memakai Node 26 untuk menjalankan
+  package workspace langsung dari sumber TypeScript.
 - **Vue Test Utils + jsdom** menjalankan tes interaksi `DesktopIcon.vue`.
   Plugin Vue memakai versi yang juga digunakan Nuxt.
 - **Playwright** menjalankan Chromium dengan storage terisolasi per tes dan

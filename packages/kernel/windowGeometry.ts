@@ -1,4 +1,8 @@
-import type { Rect, Size } from './types'
+import type { Rect, Size } from './windowTypes.ts'
+
+export const MIN_WINDOW_WIDTH = 360
+export const MIN_WINDOW_HEIGHT = 240
+export const WINDOW_MARGIN = 12
 
 export function fitWindowRect(rect: Rect, workspace: Size, minimum: Size, margin = 0): Rect {
   const marginX = Math.min(margin, Math.floor((workspace.width - 1) / 2))

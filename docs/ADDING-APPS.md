@@ -209,7 +209,36 @@ yang sudah terbuka langsung memakai definisi baru. Registrasi gagal dengan
 `Error` bila definisinya tidak valid atau ID sudah terdaftar tanpa `override`.
 Override yang tidak valid mempertahankan definisi sebelumnya.
 
-## 8. Tips & konvensi
+## 8. Command dan event runtime
+
+```ts
+import { onScopeDispose } from 'vue'
+import { useDesktop } from '~/composables/useDesktop'
+
+const desktop = useDesktop()
+const removeCommand = desktop.registerCommand({
+  id: 'hello:open-notes',
+  label: 'Open Notes',
+  group: 'Hello',
+  run: () => { desktop.openApp('notes') },
+})
+const unsubscribe = desktop.on('window:close', ({ appId }) => {
+  if (appId === 'hello') removeCommand()
+})
+
+onScopeDispose(() => {
+  removeCommand()
+  unsubscribe()
+})
+```
+
+`registerCommand()` mengembalikan fungsi untuk menghapus kontribusi. ID
+duplikat ditolak kecuali `{ override: true }`; prefix `app:` dan `action:`
+dicadangkan untuk command bawaan. Event `window:open` dan `window:close`
+menyertakan `id` dan `appId`. Untuk kontribusi yang dimiliki shell, gunakan
+owner yang hidup selama shell; contoh di atas mengikuti scope komponen.
+
+## 9. Tips & konvensi
 
 - Simpan state yang perlu bertahan di store sendiri dan gunakan key
   `webdesk:v1:<nama>`.
@@ -223,7 +252,7 @@ Override yang tidak valid mempertahankan definisi sebelumnya.
 - Pastikan UI tetap bisa dipakai pada lebar window minimum yang Anda tetapkan.
 - Uji dengan `npm run typecheck` dan buka app di browser.
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Gejala | Penyebab umum |
 | --- | --- |

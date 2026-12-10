@@ -4,8 +4,7 @@ import { useDesktop } from './useDesktop'
 
 /**
  * Commands shown in the command palette. Apps contribute one command each;
- * shell actions are appended afterwards. This is intentionally a plain
- * computed list so a future command registry can feed it without UI changes.
+ * shell actions and runtime contributions are appended afterwards.
  */
 export function useDesktopCommands() {
   const desktop = useDesktop()
@@ -33,14 +32,7 @@ export function useDesktopCommands() {
         group: 'Actions',
         icon: { name: 'moon' },
         keywords: ['theme', 'dark', 'light', 'appearance', 'colour'],
-        run: () => {
-          const current =
-            typeof document !== 'undefined' &&
-            document.documentElement.dataset.theme === 'light'
-              ? 'light'
-              : 'dark'
-          settings.theme = current === 'light' ? 'dark' : 'light'
-        },
+        run: settings.toggleTheme,
       },
       {
         id: 'action:arrange-windows',
@@ -62,7 +54,7 @@ export function useDesktopCommands() {
       },
     ]
 
-    return [...appCommands, ...actions]
+    return [...appCommands, ...actions, ...windows.commandContributions]
   })
 
   return { commands }

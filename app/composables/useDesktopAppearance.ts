@@ -1,49 +1,32 @@
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
+import type { AppearanceAdapter } from '@webdesk/kernel'
+import { storeToRefs } from 'pinia'
+import { onBeforeUnmount, onMounted, watchEffect } from 'vue'
+import { createBrowserAppearance } from '~/adapters/browserAppearance'
 import { useSettingsStore } from '~/stores/settings'
 
 /**
- * Resolves the effective colour scheme and mirrors appearance settings onto
- * the document root. CSS owns all theming; this composable only writes data
- * attributes and the accent custom properties.
+ * Connects one shell's appearance settings to its renderer.
  */
-export function useDesktopAppearance() {
+export function useDesktopAppearance(adapter: AppearanceAdapter = createBrowserAppearance()) {
   const settings = useSettingsStore()
-  const systemPrefersDark = ref(true)
-
-  let media: MediaQueryList | null = null
-  const onMediaChange = (event: MediaQueryListEvent) => {
-    systemPrefersDark.value = event.matches
-  }
+  const { resolvedTheme, systemPrefersDark } = storeToRefs(settings)
+  let unsubscribe: (() => void) | undefined
 
   onMounted(() => {
-    media = window.matchMedia('(prefers-color-scheme: dark)')
-    systemPrefersDark.value = media.matches
-    media.addEventListener('change', onMediaChange)
+    unsubscribe = adapter.subscribeSystemTheme((scheme) => {
+      systemPrefersDark.value = scheme === 'dark'
+    })
   })
-
   onBeforeUnmount(() => {
-    media?.removeEventListener('change', onMediaChange)
+    unsubscribe?.()
   })
-
-  const resolvedTheme = computed<'dark' | 'light'>(() => {
-    if (settings.theme === 'system') {
-      return systemPrefersDark.value ? 'dark' : 'light'
-    }
-    return settings.theme
-  })
-
   watchEffect(() => {
-    if (typeof document === 'undefined') return
-
-    const root = document.documentElement
-    const accent = settings.accentPreset
-
-    root.dataset.theme = resolvedTheme.value
-    root.dataset.wallpaper = settings.wallpaper
-    root.dataset.motion = settings.animations ? 'on' : 'off'
-    root.style.colorScheme = resolvedTheme.value
-    root.style.setProperty('--accent', accent.color)
-    root.style.setProperty('--on-accent', accent.ink)
+    adapter.apply({
+      theme: resolvedTheme.value,
+      wallpaper: settings.wallpaper,
+      animations: settings.animations,
+      accent: settings.accentPreset,
+    })
   })
 
   return {

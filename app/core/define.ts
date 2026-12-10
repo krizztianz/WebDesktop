@@ -1,5 +1,5 @@
+import { assertApplicationIdentity, isPlainRecord } from '@webdesk/kernel'
 import type { Component } from 'vue'
-import { isPlainRecord } from './storage'
 import type { AppCategory, DesktopAppDefinition } from './types'
 
 const CATEGORIES: readonly AppCategory[] = ['system', 'productivity', 'utilities', 'media', 'development']
@@ -32,16 +32,7 @@ function isPositiveSize(value: unknown): boolean {
 export function defineDesktopApp(
   definition: DesktopAppDefinition,
 ): DesktopAppDefinition {
-  if (!isPlainRecord(definition) || typeof definition.id !== 'string' || !definition.id
-    || typeof definition.name !== 'string' || !definition.name.trim()) {
-    throw new Error('[webdesk] An application definition needs a non-empty `id` and `name`.')
-  }
-
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(definition.id)) {
-    throw new Error(
-      `[webdesk] Invalid app id "${definition.id}". Use lowercase letters, numbers and dashes.`,
-    )
-  }
+  assertApplicationIdentity(definition)
 
   function invalid(field: keyof DesktopAppDefinition): never {
     throw new Error(`[webdesk] Invalid "${field}" in application "${definition.id}".`)
@@ -67,7 +58,6 @@ export function defineDesktopApp(
     if (definition[key] !== undefined && typeof definition[key] !== 'boolean') invalid(key)
   }
   if (definition.category !== undefined && !CATEGORIES.includes(definition.category)) invalid('category')
-  if (definition.order !== undefined && !Number.isFinite(definition.order)) invalid('order')
   if (definition.keywords !== undefined && (!Array.isArray(definition.keywords)
     || !Array.from(definition.keywords).every((word) => typeof word === 'string'))) invalid('keywords')
   if (definition.defaultProps !== undefined && !isPlainRecord(definition.defaultProps)) invalid('defaultProps')

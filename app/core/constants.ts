@@ -1,4 +1,5 @@
 import type { AccentPreset, WallpaperPreset } from './types'
+export { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, WINDOW_MARGIN } from '@webdesk/kernel'
 
 export const DESK_VERSION = '0.1.0'
 export const STORAGE_PREFIX = 'webdesk:v1:'
@@ -10,10 +11,6 @@ export const STORAGE_KEYS = {
 
 /** Kept in sync with `--taskbar-h` in the stylesheet. */
 export const TASKBAR_HEIGHT = 60
-
-export const MIN_WINDOW_WIDTH = 360
-export const MIN_WINDOW_HEIGHT = 240
-export const WINDOW_MARGIN = 12
 
 export const ACCENTS: readonly AccentPreset[] = [
   { id: 'violet', label: 'Violet', color: '#8b7bff', ink: '#ffffff' },

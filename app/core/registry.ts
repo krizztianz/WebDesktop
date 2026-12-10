@@ -1,3 +1,4 @@
+import { createApplicationRegistry, type RegisterOptions } from '@webdesk/kernel'
 import { computed, defineAsyncComponent, shallowReactive } from 'vue'
 import { defineDesktopApp, isRenderableComponent } from './define'
 import type { DesktopAppDefinition } from './types'
@@ -15,13 +16,8 @@ const discovered = import.meta.glob<{ default: DesktopAppDefinition }>(
   { eager: true },
 )
 
-const definitions = shallowReactive(new Map<string, DesktopAppDefinition>())
-const apps = computed(() =>
-  [...definitions.values()].sort(
-    (a, b) =>
-      (a.order ?? 1000) - (b.order ?? 1000) || a.name.localeCompare(b.name),
-  ),
-)
+const registry = createApplicationRegistry(shallowReactive(new Map<string, DesktopAppDefinition>()))
+const apps = computed(registry.list)
 
 function normalize(definition: DesktopAppDefinition): DesktopAppDefinition {
   const { component, componentMode } = definition
@@ -58,27 +54,13 @@ function normalize(definition: DesktopAppDefinition): DesktopAppDefinition {
 
 export function registerApp(
   definition: DesktopAppDefinition,
-  options: { override?: boolean } = {},
+  options?: RegisterOptions,
 ): DesktopAppDefinition {
   defineDesktopApp(definition)
-  if (definitions.has(definition.id) && !options.override) {
-    throw new Error(
-      `[webdesk] An application with id "${definition.id}" is already registered.`,
-    )
-  }
-
-  const normalized = normalize(definition)
-  definitions.set(definition.id, normalized)
-  return normalized
+  return registry.register(normalize(definition), options)
 }
 
-export function getApp(id: string): DesktopAppDefinition | undefined {
-  return definitions.get(id)
-}
-
-export function hasApp(id: string): boolean {
-  return definitions.has(id)
-}
+export const { get: getApp, has: hasApp } = registry
 
 /**
  * Reactive facade around the registry. `apps` is safe to use in templates and

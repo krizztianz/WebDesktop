@@ -5,7 +5,8 @@ berjalan di browser, lengkap dengan window manager, launcher, command palette,
 tema, dan aplikasi bawaan. Dibangun dengan **Nuxt 4**, **Vue 3**, dan **Pinia**.
 
 > Fase 1: fondasi template yang interaktif dan enak dipakai.
-> Fase berikutnya: kernel yang dapat dipakai ulang, plugin, dan App SDK.
+> Window Manager kini memakai `@webdesk/kernel`, paket TypeScript internal
+> yang juga dapat dijalankan tanpa Nuxt atau Vue.
 
 ![Pratinjau WebDesk](docs/preview.jpg)
 
@@ -40,8 +41,10 @@ Buka <http://localhost:3000>.
 | `npm run build` | Build produksi |
 | `npm run preview` | Pratinjau hasil build |
 | `npm run typecheck` | Pemeriksaan tipe Vue/Nuxt |
+| `npm run typecheck:kernel` | Pemeriksaan tipe kernel tanpa tipe DOM atau Nuxt |
 | `npm test` | Tes karakterisasi dan komponen dengan Vitest |
 | `npm run test:e2e` | Smoke test Chromium terhadap build produksi |
+| `npm run example:headless` | Contoh runtime dan pemulihan sesi langsung di Node.js |
 
 Setup browser dan cara menjalankan semua verifikasi ada di [panduan pengujian](docs/TESTING.md).
 
@@ -74,8 +77,11 @@ Setup browser dan cara menjalankan semua verifikasi ada di [panduan pengujian](d
 ## Struktur proyek
 
 ```text
+packages/kernel/        # Window Manager, registry, event, kontrak dan port TypeScript
+examples/headless.mjs   # Host Node.js tanpa renderer
 app/
-├─ core/                 # Kernel: kontrak, registry, ikon, storage, konstanta
+├─ adapters/            # Integrasi viewport, storage, dan appearance browser
+├─ core/                # Manifest, discovery Vite, renderer Vue, dan ikon
 │  ├─ types.ts           # Semua kontrak domain (app, window, settings, command)
 │  ├─ define.ts          # Helper defineDesktopApp() untuk manifest
 │  ├─ registry.ts        # Auto-discovery + registrasi runtime

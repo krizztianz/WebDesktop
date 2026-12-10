@@ -30,5 +30,7 @@ export function useDesktop() {
 
     minimizeAll: windows.minimizeAll,
     arrangeWindows: windows.arrangeWindows,
+    registerCommand: windows.registerCommand,
+    on: windows.onDesktopEvent,
   }
 }

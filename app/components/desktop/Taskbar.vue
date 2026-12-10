@@ -78,15 +78,6 @@ function appForWindow(appId: string): DesktopAppDefinition | undefined {
   return getApp(appId)
 }
 
-function toggleTheme(): void {
-  const current =
-    typeof document !== 'undefined' &&
-    document.documentElement.dataset.theme === 'light'
-      ? 'light'
-      : 'dark'
-
-  settings.theme = current === 'light' ? 'dark' : 'light'
-}
 </script>
 
 <template>
@@ -155,7 +146,7 @@ function toggleTheme(): void {
         class="tray-button tray-icon"
         :title="themeLabel"
         :aria-label="themeLabel"
-        @click="toggleTheme"
+        @click="settings.toggleTheme"
       >
         <component :is="themeIcon" :size="16" />
       </button>

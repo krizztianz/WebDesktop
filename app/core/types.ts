@@ -1,18 +1,18 @@
 import type { Component, ComputedRef } from 'vue'
+import type { DesktopAppIcon, ThemeMode, WindowApplication } from '@webdesk/kernel'
 
-/* -------------------------------------------------------------------------- */
-/*  Geometry                                                                   */
-/* -------------------------------------------------------------------------- */
-
-export interface Size {
-  width: number
-  height: number
-}
-
-export interface Rect extends Size {
-  x: number
-  y: number
-}
+export type {
+  DesktopAppIcon,
+  DesktopCommand,
+  DesktopWindow,
+  PersistedSession,
+  Rect,
+  Size,
+  ThemeMode,
+  WindowCapabilities,
+  WindowLayout,
+  WindowState,
+} from '@webdesk/kernel'
 
 /* -------------------------------------------------------------------------- */
 /*  Applications                                                               */
@@ -25,13 +25,6 @@ export type AppCategory =
   | 'media'
   | 'development'
 
-export interface DesktopAppIcon {
-  /** A key registered in the icon registry (see `core/icons.ts`). */
-  name: string
-  /** Optional accent colour for the app tile. Falls back to the theme accent. */
-  accent?: string
-}
-
 /**
  * Loader type used by lazy applications. The registry wraps loaders in
  * `defineAsyncComponent`, so an app is only downloaded when it is opened.
@@ -40,10 +33,7 @@ export type DesktopAppComponent =
   | Component
   | (() => Promise<Component | { default: Component }>)
 
-export interface DesktopAppDefinition {
-  /** Stable, unique identifier. Used as the persisted key for windows. */
-  id: string
-  name: string
+export interface DesktopAppDefinition extends WindowApplication {
   description?: string
   icon: DesktopAppIcon
 
@@ -52,11 +42,6 @@ export interface DesktopAppDefinition {
   /** Functions default to lazy loaders. Use `eager` for Vue functional components. */
   componentMode?: 'eager' | 'lazy'
 
-  defaultSize?: Size
-  minSize?: Size
-
-  /** Only one window of this app may exist at a time. */
-  singleton?: boolean
   /** Show a shortcut on the desktop surface. */
   showOnDesktop?: boolean
   /** Hide the app from the start menu / command palette. */
@@ -64,13 +49,6 @@ export interface DesktopAppDefinition {
 
   category?: AppCategory
   keywords?: string[]
-  defaultProps?: Record<string, unknown>
-
-  /** Window controls. All default to `true`; `closable` only controls shell UI. */
-  resizable?: boolean
-  closable?: boolean
-  minimizable?: boolean
-  maximizable?: boolean
 
   /** Lower numbers appear first in launchers and on the desktop. */
   order?: number
@@ -80,51 +58,9 @@ export interface DesktopAppDefinition {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Windows                                                                    */
-/* -------------------------------------------------------------------------- */
-
-export type WindowLayout =
-  | 'floating'
-  | 'maximized'
-  | 'snapped-left'
-  | 'snapped-right'
-
-export type WindowState = WindowLayout | 'minimized'
-
-export interface WindowCapabilities {
-  resizable: boolean
-  closable: boolean
-  minimizable: boolean
-  maximizable: boolean
-}
-
-export interface DesktopWindow {
-  id: string
-  appId: string
-  title: string
-  props: Record<string, unknown>
-  rect: Rect
-  /** Rect to restore to when leaving a maximized / snapped layout. */
-  restoreRect: Rect | null
-  state: WindowState
-  /** Layout to return to after un-minimizing. */
-  preMinimizeState: WindowLayout | null
-  zIndex: number
-  createdAt: number
-  capabilities: WindowCapabilities
-}
-
-export interface PersistedSession {
-  version: 1
-  activeId: string | null
-  windows: DesktopWindow[]
-}
-
-/* -------------------------------------------------------------------------- */
 /*  Settings                                                                   */
 /* -------------------------------------------------------------------------- */
 
-export type ThemeMode = 'dark' | 'light' | 'system'
 export type AccentId = 'violet' | 'blue' | 'teal' | 'amber' | 'rose'
 export type WallpaperId = 'aurora' | 'sunset' | 'tide' | 'graphite'
 
@@ -154,17 +90,6 @@ export interface WallpaperPreset {
 /* -------------------------------------------------------------------------- */
 /*  Shell / UI contracts                                                       */
 /* -------------------------------------------------------------------------- */
-
-export interface DesktopCommand {
-  id: string
-  label: string
-  group: string
-  description?: string
-  icon?: DesktopAppIcon
-  keywords?: string[]
-  shortcut?: string
-  run: () => void
-}
 
 export interface DesktopMenuItem {
   id: string

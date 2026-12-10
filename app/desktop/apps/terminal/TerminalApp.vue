@@ -158,7 +158,7 @@ const commands: Record<string, CommandDefinition> = {
       write(`  apps       ${desktop.apps.value.length} installed`)
       write(`  windows    ${windows.windows.length} open`)
       write(
-        `  theme      ${settings.theme} (${document.documentElement.dataset.theme})`,
+        `  theme      ${settings.theme} (${settings.resolvedTheme})`,
       )
       write(`  accent     ${settings.accentPreset.label}`)
       write(`  wallpaper  ${settings.wallpaperPreset.label}`)

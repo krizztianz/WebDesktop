@@ -1,3 +1,4 @@
+import { resolveTheme } from '@webdesk/kernel'
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { ACCENTS, STORAGE_KEYS, WALLPAPERS } from '~/core/constants'
@@ -56,6 +57,14 @@ export const useSettingsStore = defineStore('settings', () => {
   const clock24h = ref<boolean>(
     typeof saved.clock24h === 'boolean' ? saved.clock24h : DEFAULTS.clock24h,
   )
+  const systemPrefersDark = ref(true)
+  const resolvedTheme = computed(() =>
+    resolveTheme(theme.value, systemPrefersDark.value ? 'dark' : 'light'),
+  )
+
+  function toggleTheme(): void {
+    theme.value = resolvedTheme.value === 'light' ? 'dark' : 'light'
+  }
 
   const accentPreset = computed(
     () => ACCENTS.find((item) => item.id === accent.value) ?? ACCENTS[0]!,
@@ -95,8 +104,11 @@ export const useSettingsStore = defineStore('settings', () => {
     animations,
     restoreSession,
     clock24h,
+    systemPrefersDark,
+    resolvedTheme,
     accentPreset,
     wallpaperPreset,
     reset,
+    toggleTheme,
   }
 })

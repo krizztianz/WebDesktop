@@ -31,17 +31,17 @@ dengan manifest + SFC.
 Fokus: memindahkan `core` + `stores/windows` menjadi paket yang tidak bergantung
 pada shell WebDesk.
 
-- [ ] Pisahkan `@webdesk/kernel` (types, registry, window manager, storage)
-- [ ] Adapter persistensi yang dapat diganti (localStorage, memory, IndexedDB)
-- [ ] Adapter tema yang tidak hard-coded ke `document.documentElement`
-- [ ] Command registry publik (bukan hanya `useDesktopCommands`)
-- [ ] Event bus kernel: `window:open`, `window:close`, `app:register`, dst.
-- [ ] Shell headless/komposabel: `<DesktopProvider>` + slot shell
-- [ ] API kompatibilitas dan versioning paket
-- [ ] Unit test untuk window manager, registry, dan storage
+- [x] Pisahkan `@webdesk/kernel` sebagai workspace privat (types, registry, window manager, storage)
+- [x] Adapter persistensi yang dapat diganti: localStorage dan memory
+- [x] Adapter appearance untuk renderer berbeda
+- [x] Command registry publik dan dispatcher bertipe (`window:open`, `window:close`)
+- [x] Entry point headless `createDesktopRuntime()` dan contoh host Node.js
+- [x] Pertahankan facade dan penyimpanan v1 di host Nuxt; uji runtime dan adapter
+- [ ] Perluas event lifecycle aplikasi di Fase 3
+- [ ] Desain adapter IndexedDB asinkron dan distribusi paket setelah kontrak SDK stabil
 
-**Definisi selesai:** proyek lain dapat menginstal kernel, mendaftarkan app, dan
-membangun shell sendiri tanpa menyalin kode WebDesk.
+**Definisi selesai:** host alternatif dapat mengimpor kernel, mendaftarkan app,
+dan mengelola sesi tanpa framework UI. Publikasi paket tetap terpisah.
 
 ## Fase 3 — App SDK & plugin
 

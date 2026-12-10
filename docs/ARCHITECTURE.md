@@ -4,19 +4,20 @@ Dokumen ini menjelaskan bagaimana WebDesk disusun, alur data utamanya, dan
 titik-titik ekstensi yang disiapkan untuk fase framework berikutnya.
 
 WebDesk saat ini adalah **monolit frontend modular berbasis manifest** di Nuxt SPA.
-Registry menggunakan Vue dan discovery Vite; Window Manager menggunakan Pinia dan
-ukuran viewport browser. Aplikasi dibangun bersama host dan berbagi runtime
+`@webdesk/kernel` di `packages/kernel/` berisi kontrak dan runtime TypeScript
+tanpa dependensi framework. Nuxt menyediakan discovery Vite, renderer Vue,
+state reaktif Pinia, dan adapter untuk layanan browser. Aplikasi bawaan dibangun bersama host dan berbagi runtime
 JavaScript, DOM, dan origin. Lazy loading, registrasi runtime, serta konteks Vue
 belum menyediakan deploy independen atau sandbox untuk aplikasi pihak ketiga.
 
 ## Prinsip
 
-1. **Core tidak bergantung pada komponen shell.** `app/core` masih memakai Vue
-   untuk tipe komponen, reaktivitas, dan lazy loading.
+1. **Kernel tidak bergantung pada shell.** Vue, Vite, Pinia, dan DOM berada di
+   adapter/integrasi host.
 2. **Shell merender aplikasi melalui kontrak.** Integrasi bawaan seperti aksi
    New note masih dihubungkan langsung di `DesktopShell`.
-3. **Kontrak sebelum fitur.** Semua bentuk data penting punya tipe di
-   `app/core/types.ts` supaya API stabil saat implementasi berubah.
+3. **Kontrak sebelum fitur.** Kontrak domain ada di kernel; kontrak renderer
+   dan re-export kompatibilitas ada di `app/core/types.ts`.
 4. **Satu sumber kebenaran.** Daftar app ada di registry; daftar jendela ada di
    windows store; preferensi ada di settings store.
 5. **Progressive enhancement.** Desktop tetap berfungsi tanpa `localStorage`,
@@ -33,11 +34,11 @@ belum menyediakan deploy independen atau sandbox untuk aplikasi pihak ketiga.
 │  DesktopSurface · WindowLayer/DesktopWindow · Taskbar         │
 │  StartMenu · CommandPalette · ContextMenu · TrayClock         │
 ├──────────────────────────────────────────────────────────────┤
-│ State (app/stores/*)                                         │
-│  windows (window manager) · settings · notes                 │
+│ Host Nuxt (app/core · app/stores · app/adapters)              │
+│  renderer/discovery Vue · Pinia · viewport/storage/tema      │
 ├──────────────────────────────────────────────────────────────┤
-│ Kernel (app/core/*)                                          │
-│  types · define · registry · icons · storage · constants      │
+│ Kernel (packages/kernel/*)                                   │
+│  window manager · registry app/command · event · ports       │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -51,8 +52,8 @@ instance jendela yang menaungi komponen. Notes memiliki store data sendiri.
 User click
   └─ DesktopIcon / StartMenu / CommandPalette
        └─ DesktopShell.launchApp(appId)
-            └─ windows.open(appId, props, options)
-                 ├─ registry.getApp(appId)          # metadata + component
+             └─ windows.open(appId, props, options) → kernel
+                  ├─ getApp(appId)                   # port untuk metadata jendela
                  ├─ defaultRect(app)                # ukuran & posisi awal
                  ├─ capabilitiesFor(app)            # resize/close/minimize/max
                  └─ windows.push(DesktopWindow)
@@ -67,7 +68,24 @@ Karena itu setiap instance aplikasi otomatis memiliki `close`, `focus`,
 
 ## Kernel
 
-### `types.ts`
+Entry point `@webdesk/kernel` mengekspor `createDesktopRuntime()`,
+`createApplicationRegistry()`, dan service yang dapat dipakai secara terpisah.
+Host memasok lookup aplikasi dan ukuran workspace; clock dan generator ID
+opsional. Pinia meneruskan objek state reaktif tunggal ke Window Manager;
+transisi, geometri, stacking, dan hidrasi tetap dijalankan oleh kernel.
+
+Tiap instance memiliki state jendela, command, dan listener sendiri.
+Registry aplikasi dibuat terpisah agar host bisa memilih katalog pribadi
+atau bersama. Nuxt berbagi katalog manifest Vue melalui `app/core/registry.ts`,
+sementara runtime jendela/command dibuat per instance store Pinia.
+
+Lifecycle runtime dimiliki host: buat runtime, hydrate jika perlu, dan
+panggil `dispose()` ketika host dilepas. Dispose melepas listener dan
+kontribusi command; host tetap menentukan kapan snapshot disimpan dan
+kapan renderer dipasang atau dilepas. Jalankan `npm run example:headless`
+untuk melihat host Node.js tanpa DOM dan tanpa bootstrapping Nuxt.
+
+### Kontrak domain dan renderer
 
 Kontrak utama:
 
@@ -81,13 +99,11 @@ Kontrak utama:
 | `DesktopMenuItem` | Item context menu. |
 | `PersistedSession` | Bentuk data session di localStorage. |
 
-### `define.ts`
+### Manifest dan discovery di host (`app/core/define.ts`, `registry.ts`)
 
 Helper identitas untuk manifest. Ia memvalidasi format ID, nama, metadata,
 ukuran, kapabilitas, dan bentuk komponen. Manifest dan registrasi runtime
 memakai validator yang sama.
-
-### `registry.ts`
 
 - Menggunakan `import.meta.glob('../desktop/apps/*/app.ts', { eager: true })`
   agar manifest ditemukan saat build.
@@ -109,17 +125,7 @@ Registry ikon Lucide yang dikurasi agar bundle tetap kecil. Aplikasi memilih
 nama ikon (mis. `'sticky-note'`), dan dapat menambah ikon sendiri lewat
 `registerAppIcon(name, component)`. Nama yang tidak dikenal jatuh ke `sparkles`.
 
-### `storage.ts`
-
-Wrapper `localStorage` yang menangani:
-
-- lingkungan tanpa `window` (test/tooling),
-- JSON rusak,
-- storage penuh atau diblokir.
-
-Semua kegagalan ditelan dengan sengaja: desktop harus tetap berjalan.
-
-## Window manager (`stores/windows.ts`)
+## Window Manager (`packages/kernel/windowManager.ts`)
 
 State:
 
@@ -147,7 +153,7 @@ Konsep penting:
   `closable` mengatur tampilan kontrol shell. `close()` dan `closeAll()` tetap
   operasi programatik agar aplikasi dapat menutup dirinya.
 
-API store yang dipakai shell:
+API berikut didelegasikan ke kernel oleh `app/stores/windows.ts`:
 
 ```ts
 open(appId, props?, { title?, singleton? })
@@ -178,10 +184,14 @@ hydrate(session) · serialize()
 `useDesktopCommands()` menghasilkan daftar `DesktopCommand`:
 
 - satu command per aplikasi yang tampil di launcher,
-- aksi shell: toggle tema, arrange windows, show desktop.
+- aksi shell: toggle tema, arrange windows, show desktop,
+- kontribusi runtime dari `useDesktop().registerCommand()`.
 
-Karena bentuknya hanya array `computed`, sumber command baru (misalnya plugin)
-dapat ditambahkan tanpa mengubah UI palette.
+Kernel menyediakan registry sinkron dengan `register()`, `list()`, `run(id)`
+dan subscription perubahan. Di Nuxt prefix `app:` dan `action:` milik shell.
+Event `window:open` dan `window:close` diterbitkan setelah mutasi; reaktivasi
+singleton dan hidrasi tidak menerbitkan event pembukaan. Listener baru bisa
+dilepas dengan disposer yang dikembalikan `desktop.on()`.
 
 ### Drag, resize, snap
 
@@ -197,7 +207,9 @@ dapat ditambahkan tanpa mengubah UI palette.
 
 ## Tema dan appearance
 
-`useDesktopAppearance()` menulis ke `<html>`:
+`useDesktopAppearance()` menghubungkan settings Pinia ke `AppearanceAdapter`.
+Adapter browser bawaan menulis ke `<html>`; target elemen dan sumber tema
+dapat diganti oleh host. Format adapter DOM bawaan:
 
 ```html
 <html data-theme="dark|light" data-wallpaper="aurora|..." data-motion="on|off">
@@ -213,6 +225,11 @@ hanya menimpa token tersebut. Mode `data-motion="off"` dan
 `prefers-reduced-motion` mematikan animasi.
 
 ## Persistensi
+
+`createJsonStorage()` menangani parsing dan kegagalan I/O di atas `StorageAdapter`
+sinkron. Nuxt menggunakan `app/adapters/browserStorage.ts` untuk `localStorage`;
+contoh headless memakai `createMemoryStorage()`. Session composable dapat
+menerima storage lain dengan kontrak yang sama.
 
 | Store | Key | Strategi |
 | --- | --- | --- |
@@ -238,8 +255,7 @@ Lihat [ADR-001](adr/001-v1-storage-recovery.md) untuk detail kebijakan pemulihan
 1. **Aplikasi baru** — tambah folder di `app/desktop/apps/`.
 2. **Registrasi runtime** — `useDesktop().registerApp(definition)`.
 3. **Ikon kustom** — `registerAppIcon('nama', Component)`.
-4. **Command baru** — perluas `useDesktopCommands()` atau sediakan composable
-   sejenis yang mengembalikan `DesktopCommand[]`.
+4. **Command baru** — kontribusikan melalui `useDesktop().registerCommand()`.
 5. **Menu baru** — `DesktopMenuItem[]` di `DesktopShell` mudah diganti atau
    dihasilkan dari data.
 6. **Shell alternatif** — komponen shell hanya memakai store dan kontrak; shell
@@ -248,7 +264,10 @@ Lihat [ADR-001](adr/001-v1-storage-recovery.md) untuk detail kebijakan pemulihan
 ## Batasan saat ini
 
 - Belum ada file system nyata; Files adalah demo data.
-- Command palette belum menjadi registry publik; masih composable internal.
+- Paket kernel masih workspace privat; distribusi dan kontrak SDK berversi
+  menjadi pekerjaan berikutnya.
+- Storage IndexedDB bersifat asinkron dan memerlukan desain boot, commit,
+  dan fallback tersendiri. Kernel saat ini menyediakan port storage sinkron.
 - Props sesi harus JSON-serializable; penyimpanan hanya memulihkan metadata dan
   layout jendela. `readStorage<T>()` menangani parsing, sedangkan validasi skema
   dilakukan di store atau runtime yang memiliki data tersebut.
