@@ -1,5 +1,45 @@
 # Status Pengembangan WebDesk
 
+## WD-003 — Fase 3: Application SDK v1 dan layanan platform
+
+**Status: VERIFIED** untuk scope SDK v1. Baseline: `ab63e49`, dengan kernel
+headless dan host Nuxt terverifikasi. Tujuan: aplikasi baru memakai kontrak
+bertipe tanpa mengakses store Pinia.
+
+- Workspace privat `@webdesk/sdk` menampung manifest, typed launch, context
+  per jendela, clipboard opt-in, dan format drag-and-drop. Window Manager
+  memvalidasi props pada open, patch, dan restore untuk manifest yang opt-in.
+- Host Nuxt menghubungkan scope aplikasi ke command, notifikasi, dialog,
+  dan pengaturan per app. Menutup jendela melepaskan resource sementara.
+  Plugin lokal tepercaya dapat menyumbang app dan command; instalasi gagal
+  dibatalkan dan uninstall menutup jendela milik kontribusi.
+- `examples/sdk-starter/` menunjukkan discovery, typed props, dialog,
+  penyimpanan pengaturan, command, dan notifikasi. Welcome memakai clipboard SDK.
+- API manifest lama dan sesi v1 kompatibel. Tidak ada dependency eksternal
+  baru; SDK memakai Vue sebagai peer dan kernel dari workspace yang sama.
+
+**File:** ditambahkan `packages/sdk/`, `examples/sdk-starter/`,
+`app/stores/platform.ts`, `app/composables/provideAppSdk.ts`,
+`app/components/desktop/DesktopAppContent.vue`, `DesktopServices.vue`,
+tes SDK, [panduan SDK](APP-SDK.md), dan [ADR-003](adr/003-sdk-v1-platform-services.md).
+Validasi manifest dipindahkan ke SDK; jalur lama menjadi re-export.
+Host Vue, registry/kernel, Workspace npm, Welcome, dan dokumentasi diperbarui.
+
+| Verifikasi | Hasil |
+| --- | --- |
+| `npm run typecheck:kernel`, `npm run typecheck:sdk`, `npm run typecheck` | Lulus; termasuk tes negatif untuk tipe props. |
+| `npm test` | 32 tes lulus: parser, service scope, cleanup, kontribusi plugin, dialog, drag, dan starter. |
+| `npm run build` dan `npm run test:e2e` | Build lulus dengan warning CSS baseline. 12 tes Chromium lulus, termasuk clipboard Welcome. |
+| `git diff --check` | Lulus. |
+
+**Batasan:** VFS tersedia sebagai kontrak dan desain; OPFS/IndexedDB belum
+diimplementasikan. Plugin berbagi origin dengan host; tidak ada remote loader
+atau sandbox. Dialog/drag lintas browser belum diverifikasi. SDK masih workspace
+privat. Audit dependency Fase 1 tidak menjadi bagian perubahan.
+
+**Definition of Done:** starter berjalan dari manifest dan API publik SDK,
+behavior lama tetap terlindungi oleh tes, dan kontrak versi/izin terdokumentasi.
+
 ## WD-002 — Fase 2: Kernel headless dan adapter
 
 **Status: VERIFIED** untuk cakupan Fase 2. Baseline: Fase 1 terverifikasi

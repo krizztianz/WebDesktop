@@ -1,0 +1,7 @@
+{
+  "extends": "../kernel/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": ["*.ts", "../../tests/types/sdk.ts"]
+}

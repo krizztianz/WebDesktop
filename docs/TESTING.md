@@ -6,6 +6,7 @@ Gunakan lockfile untuk instalasi yang reproduktif:
 ```bash
 npm ci
 npm run typecheck:kernel
+npm run typecheck:sdk
 npm run typecheck
 npm test
 npm run example:headless

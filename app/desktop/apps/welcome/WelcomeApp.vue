@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { useWebDesk } from '@webdesk/sdk'
 import {
   ArrowRight,
   Check,
@@ -14,6 +15,7 @@ import AppIcon from '~/components/desktop/AppIcon.vue'
 import BrandMark from '~/components/desktop/BrandMark.vue'
 
 const desktop = useDesktop()
+const { clipboard } = useWebDesk()
 const windows = desktop.windows
 const settings = desktop.settings
 
@@ -26,7 +28,7 @@ const themeLabel = computed(() => {
   return settings.theme === 'light' ? 'Light' : 'Dark'
 })
 
-const snippet = `import { defineDesktopApp } from '~/core/define'
+const snippet = `import { defineDesktopApp } from '@webdesk/sdk'
 
 export default defineDesktopApp({
   id: 'my-app',
@@ -38,10 +40,12 @@ export default defineDesktopApp({
 
 const copied = ref(false)
 let copyTimer: ReturnType<typeof setTimeout> | undefined
+let disposed = false
 
 async function copySnippet(): Promise<void> {
   try {
-    await navigator.clipboard.writeText(snippet)
+    await clipboard.writeText(snippet)
+    if (disposed) return
     copied.value = true
     if (copyTimer) clearTimeout(copyTimer)
     copyTimer = setTimeout(() => {
@@ -53,6 +57,7 @@ async function copySnippet(): Promise<void> {
 }
 
 onBeforeUnmount(() => {
+  disposed = true
   if (copyTimer) clearTimeout(copyTimer)
 })
 </script>

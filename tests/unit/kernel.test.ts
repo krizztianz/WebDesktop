@@ -7,6 +7,31 @@ import {
 } from '@webdesk/kernel'
 import { expect, it, vi } from 'vitest'
 
+it('validates the merged props of a typed app before creating or reactivating a window', () => {
+  const runtime = createDesktopRuntime({
+    getApp: () => ({
+      id: 'typed', name: 'Typed', singleton: true, defaultProps: { count: 1 },
+      parseProps: (props: Record<string, unknown>) =>
+        typeof props.count === 'number' ? { count: props.count } : null,
+    }),
+    getWorkspace: () => ({ width: 800, height: 600 }),
+  })
+  const { windows } = runtime
+  expect(windows.open('typed', { count: 'invalid' })).toBeNull()
+  expect(windows.state.windows).toHaveLength(0)
+  const id = windows.open('typed')!
+  windows.minimize(id)
+  expect(windows.open('typed', { count: null })).toBeNull()
+  windows.setProps(id, { count: false })
+  expect(windows.findWindow(id)).toMatchObject({ state: 'minimized', props: { count: 1 } })
+  expect(windows.open('typed', { count: 4 })).toBe(id)
+  expect(windows.findWindow(id)).toMatchObject({ state: 'floating', props: { count: 4 } })
+  const snapshot = windows.serialize()
+  snapshot.windows[0]!.props.count = 'corrupted'
+  expect(windows.hydrate(snapshot)).toBe(1)
+  expect(windows.findWindow(id)?.props).toEqual({ count: 1 })
+})
+
 function makeRuntime(name: string, onListenerError?: (error: unknown) => void) {
   const apps = createApplicationRegistry<WindowApplication>()
   apps.register({ id: 'example', name, singleton: true })

@@ -1,4 +1,5 @@
 import { useAppRegistry } from '~/core/registry'
+import { usePlatformStore } from '~/stores/platform'
 import { useSettingsStore } from '~/stores/settings'
 import { useWindowsStore } from '~/stores/windows'
 
@@ -31,6 +32,7 @@ export function useDesktop() {
     minimizeAll: windows.minimizeAll,
     arrangeWindows: windows.arrangeWindows,
     registerCommand: windows.registerCommand,
+    installPlugin: usePlatformStore().installPlugin,
     on: windows.onDesktopEvent,
   }
 }

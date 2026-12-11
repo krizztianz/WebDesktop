@@ -1,5 +1,8 @@
 # Menambah Aplikasi
 
+Untuk aplikasi baru, lihat [Application SDK v1](APP-SDK.md) dan contoh
+starter. Panduan ini juga mencakup API legacy yang tetap didukung.
+
 Panduan ini menunjukkan cara membuat aplikasi WebDesk dari nol sampai muncul di
 desktop, start menu, command palette, dan taskbar. UI aplikasi ditulis dengan
 Vue SFC biasa; tidak ada boilerplate khusus.

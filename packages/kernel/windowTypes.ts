@@ -14,6 +14,7 @@ export interface WindowApplication extends ApplicationIdentity {
   defaultSize?: Size
   minSize?: Size
   defaultProps?: Record<string, unknown>
+  parseProps?: (props: Readonly<Record<string, unknown>>) => Record<string, unknown> | null
   singleton?: boolean
   resizable?: boolean
   /** Controls shell UI; programmatic close is still available. */

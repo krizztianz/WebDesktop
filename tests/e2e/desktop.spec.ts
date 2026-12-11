@@ -49,6 +49,14 @@ test('starts the desktop without uncaught errors and runs Calculator from Start'
   await expect(calculator.getByText('56', { exact: true })).toBeVisible()
 })
 
+test('copies the Welcome snippet using the declared SDK clipboard permission', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const welcome = page.getByRole('dialog', { name: 'Welcome', exact: true })
+  await welcome.getByRole('button', { name: 'Copy', exact: true }).click()
+  await expect(welcome.getByRole('button', { name: 'Copied', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("from '@webdesk/sdk'")
+})
+
 test('uses keyboard launch, keeps Settings singleton, and restores theme and session', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+k')
   const palette = page.getByRole('dialog', { name: 'Command palette' })

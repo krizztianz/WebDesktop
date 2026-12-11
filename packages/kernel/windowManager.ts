@@ -63,6 +63,16 @@ function cloneWindows(windows: DesktopWindow[]): DesktopWindow[] {
   return JSON.parse(JSON.stringify(windows)) as DesktopWindow[]
 }
 
+function resolveProps(app: WindowApplication | undefined, props: Record<string, unknown>) {
+  if (!app?.parseProps) return props
+  try {
+    const result = app.parseProps(props)
+    return isPlainRecord(result) ? result : null
+  } catch {
+    return null
+  }
+}
+
 export function createWindowManager(
   ports: WindowManagerPorts,
   state: WindowManagerState = { windows: [], activeId: null },
@@ -188,18 +198,22 @@ export function createWindowManager(
       if (existing) {
         // Merge props so singleton apps can be deep-linked into a new view
         // (for example, a file opening a specific note).
-        existing.props = { ...existing.props, ...incoming }
+        const next = resolveProps(app, { ...existing.props, ...incoming })
+        if (!next) return null
+        existing.props = next
         activate(existing.id)
         return existing.id
       }
     }
 
+    const initialProps = resolveProps(app, { ...app.defaultProps, ...incoming })
+    if (!initialProps) return null
     const id = nextWindowId((candidate) => !!findWindow(candidate))
     const win: DesktopWindow = {
       id,
       appId,
       title: options.title ?? app.name,
-      props: { ...app.defaultProps, ...incoming },
+      props: initialProps,
       rect: defaultRect(app, getWorkspace()),
       restoreRect: null,
       state: 'floating',
@@ -320,7 +334,9 @@ export function createWindowManager(
 
   function setProps(id: string, patch: Record<string, unknown>): void {
     const win = findWindow(id)
-    if (win && isPlainRecord(patch)) win.props = { ...win.props, ...patch }
+    if (!win || !isPlainRecord(patch)) return
+    const next = resolveProps(getApp(win.appId), { ...win.props, ...patch })
+    if (next) win.props = next
   }
 
   function minimizeAll(): void {
@@ -388,6 +404,9 @@ export function createWindowManager(
       const app = getApp(raw.appId)
       if (!app) continue
 
+      const savedProps = isPlainRecord(raw.props) ? raw.props : { ...app.defaultProps }
+      const props = resolveProps(app, savedProps) ?? resolveProps(app, { ...app.defaultProps })
+      if (!props) continue
       let id = typeof raw.id === 'string' ? raw.id : ''
       if (!id || /\s/.test(id) || used.has(id)) {
         id = nextWindowId((candidate) => reserved.has(candidate) || used.has(candidate))
@@ -412,7 +431,7 @@ export function createWindowManager(
         id,
         appId: raw.appId,
         title: typeof raw.title === 'string' ? raw.title : app.name,
-        props: isPlainRecord(raw.props) ? raw.props : { ...app.defaultProps },
+        props,
         rect: state === 'floating' ? restoreRect ?? rect : rect,
         restoreRect: hasLayout ? restoreRect ?? { ...rect } : null,
         state,

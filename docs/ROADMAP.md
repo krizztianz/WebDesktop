@@ -47,15 +47,16 @@ dan mengelola sesi tanpa framework UI. Publikasi paket tetap terpisah.
 
 Fokus: memberi aplikasi kemampuan setara aplikasi desktop native.
 
-- [ ] `@webdesk/sdk` dengan `defineDesktopApp` + typed context
+- [x] `@webdesk/sdk` v1 dengan `defineDesktopApp`, props bertipe, dan lifecycle scope
 - [ ] File system abstraction (virtual FS + adapter OPFS/IndexedDB)
-- [ ] Dialog API: open/save file, confirm, prompt
-- [ ] Notifications dan badge taskbar
-- [ ] Clipboard dan drag-and-drop antar aplikasi
-- [ ] Settings API per aplikasi (skema + UI otomatis)
-- [ ] Plugin manifest: kontribusi app, command, menu, ikon, dan tema
+- [x] Dialog confirm/prompt, notifikasi, dan pengaturan per aplikasi
+- [x] Abstraksi clipboard dan channel drag-and-drop bertipe
+- [x] Plugin manifest lokal: kontribusi app dan command
+- [x] Kontrak virtual filesystem dan evaluasi adapter OPFS/IndexedDB
+- [ ] Dialog open/save file, badge taskbar, UI pengaturan otomatis, dan kontribusi menu/ikon/tema
 - [ ] Sandbox/izin untuk plugin pihak ketiga
-- [ ] Contoh plugin starter dan template `create-webdesk-app`
+- [x] Starter SDK yang dapat disalin ke direktori discovery
+- [ ] Generator CLI `create-webdesk-app`
 
 **Definisi selesai:** developer pihak ketiga dapat membangun dan memasang app
 tanpa memodifikasi source shell.

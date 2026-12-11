@@ -1,5 +1,6 @@
-import type { Component, ComputedRef } from 'vue'
-import type { DesktopAppIcon, ThemeMode, WindowApplication } from '@webdesk/kernel'
+import type { ThemeMode } from '@webdesk/kernel'
+
+export type { AppCategory, DesktopAppComponent, DesktopAppDefinition, DesktopWindowContext } from '@webdesk/sdk'
 
 export type {
   DesktopAppIcon,
@@ -13,49 +14,6 @@ export type {
   WindowLayout,
   WindowState,
 } from '@webdesk/kernel'
-
-/* -------------------------------------------------------------------------- */
-/*  Applications                                                               */
-/* -------------------------------------------------------------------------- */
-
-export type AppCategory =
-  | 'system'
-  | 'productivity'
-  | 'utilities'
-  | 'media'
-  | 'development'
-
-/**
- * Loader type used by lazy applications. The registry wraps loaders in
- * `defineAsyncComponent`, so an app is only downloaded when it is opened.
- */
-export type DesktopAppComponent =
-  | Component
-  | (() => Promise<Component | { default: Component }>)
-
-export interface DesktopAppDefinition extends WindowApplication {
-  description?: string
-  icon: DesktopAppIcon
-
-  /** SFC component, or a loader such as `() => import('./MyApp.vue')`. */
-  component: DesktopAppComponent
-  /** Functions default to lazy loaders. Use `eager` for Vue functional components. */
-  componentMode?: 'eager' | 'lazy'
-
-  /** Show a shortcut on the desktop surface. */
-  showOnDesktop?: boolean
-  /** Hide the app from the start menu / command palette. */
-  showInLauncher?: boolean
-
-  category?: AppCategory
-  keywords?: string[]
-
-  /** Lower numbers appear first in launchers and on the desktop. */
-  order?: number
-
-  version?: string
-  author?: string
-}
 
 /* -------------------------------------------------------------------------- */
 /*  Settings                                                                   */
@@ -100,21 +58,4 @@ export interface DesktopMenuItem {
   disabled?: boolean
   /** Render a separator above this item. */
   separatorBefore?: boolean
-}
-
-/**
- * The API exposed to an application instance. It is provided by the window
- * frame and is always scoped to the window that hosts the app.
- */
-export interface DesktopWindowContext {
-  id: string
-  appId: string
-  title: ComputedRef<string>
-  props: ComputedRef<Record<string, unknown>>
-  setTitle(title: string): void
-  setProps(patch: Record<string, unknown>): void
-  close(): void
-  focus(): void
-  minimize(): void
-  toggleMaximize(): void
 }

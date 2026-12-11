@@ -11,6 +11,7 @@ export default defineDesktopApp({
   singleton: true,
   showOnDesktop: true,
   category: 'system',
+  permissions: ['clipboard:write'],
   keywords: ['about', 'intro', 'help', 'docs', 'tour'],
   order: 0,
 })

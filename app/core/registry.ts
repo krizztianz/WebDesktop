@@ -61,6 +61,7 @@ export function registerApp(
 }
 
 export const { get: getApp, has: hasApp } = registry
+export const unregisterApp = registry.unregister
 
 /**
  * Reactive facade around the registry. `apps` is safe to use in templates and

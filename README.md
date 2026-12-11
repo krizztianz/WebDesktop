@@ -42,6 +42,7 @@ Buka <http://localhost:3000>.
 | `npm run preview` | Pratinjau hasil build |
 | `npm run typecheck` | Pemeriksaan tipe Vue/Nuxt |
 | `npm run typecheck:kernel` | Pemeriksaan tipe kernel tanpa tipe DOM atau Nuxt |
+| `npm run typecheck:sdk` | Pemeriksaan kontrak SDK dan contoh pemanggilan bertipe |
 | `npm test` | Tes karakterisasi dan komponen dengan Vitest |
 | `npm run test:e2e` | Smoke test Chromium terhadap build produksi |
 | `npm run example:headless` | Contoh runtime dan pemulihan sesi langsung di Node.js |
@@ -146,6 +147,8 @@ Aplikasi langsung muncul di desktop, start menu, dan command palette tanpa
 registrasi manual. Panduan lengkap ada di [`docs/ADDING-APPS.md`](docs/ADDING-APPS.md).
 
 ## Dokumentasi
+
+- [`docs/APP-SDK.md`](docs/APP-SDK.md) — SDK v1, starter, props bertipe, dan layanan.
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — cara kerja kernel, window
   manager, registry, tema, dan persistensi.

@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { onErrorCaptured, ref, watch } from 'vue'
-import type { DesktopAppComponent } from '~/core/types'
+import type { DesktopAppDefinition } from '@webdesk/sdk'
+import DesktopAppContent from './DesktopAppContent.vue'
 
 const props = defineProps<{
-  component: DesktopAppComponent
+  app: DesktopAppDefinition
   appProps: Record<string, unknown>
 }>()
 
 const failed = ref(false)
-watch(() => props.component, () => { failed.value = false })
+const revision = ref(0)
+watch(() => props.app, () => {
+  revision.value++
+  failed.value = false
+})
 
 onErrorCaptured(() => {
   failed.value = true
@@ -18,8 +23,8 @@ onErrorCaptured(() => {
 
 <template>
   <slot v-if="failed" name="error" />
-  <Suspense v-else>
-    <component :is="component" v-bind="appProps" />
+  <Suspense v-else :key="revision">
+    <DesktopAppContent :app="app" :app-props="appProps" />
     <template #fallback>
       <slot name="loading" />
     </template>

@@ -397,7 +397,7 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="window-body">
-      <DesktopAppHost v-if="app" :component="app.component" :app-props="win.props">
+      <DesktopAppHost v-if="app" :app="app" :app-props="win.props">
         <template #loading>
           <div class="window-loading" role="status" aria-label="Loading application">
             <span class="window-loading__spinner" />

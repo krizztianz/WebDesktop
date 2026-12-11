@@ -252,6 +252,10 @@ Lihat [ADR-001](adr/001-v1-storage-recovery.md) untuk detail kebijakan pemulihan
 
 ## Titik ekstensi
 
+Aplikasi Vue menerima [`@webdesk/sdk`](APP-SDK.md) dari `DesktopAppContent`
+melalui scope per instance. `DesktopServices` merender dialog serta notifikasi
+dari `app/stores/platform.ts`; kode aplikasi menggunakan kontrak SDK.
+
 1. **Aplikasi baru** — tambah folder di `app/desktop/apps/`.
 2. **Registrasi runtime** — `useDesktop().registerApp(definition)`.
 3. **Ikon kustom** — `registerAppIcon('nama', Component)`.

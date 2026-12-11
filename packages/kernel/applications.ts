@@ -34,6 +34,10 @@ export function createApplicationRegistry<App extends ApplicationIdentity>(
     },
     get: (id: string) => definitions.get(id),
     has: (id: string) => definitions.has(id),
+    unregister(app: App) {
+      if (definitions.get(app.id) !== app) return false
+      return definitions.delete(app.id)
+    },
     list: () => [...definitions.values()].sort(
       (a, b) => (a.order ?? 1000) - (b.order ?? 1000) || a.name.localeCompare(b.name),
     ),

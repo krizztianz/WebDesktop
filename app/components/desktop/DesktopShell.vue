@@ -10,6 +10,7 @@ import CommandPalette from '~/components/desktop/CommandPalette.vue'
 import ContextMenu from '~/components/desktop/ContextMenu.vue'
 import DesktopSurface from '~/components/desktop/DesktopSurface.vue'
 import Taskbar from '~/components/desktop/Taskbar.vue'
+import DesktopServices from '~/components/desktop/DesktopServices.vue'
 import WindowLayer from '~/components/desktop/WindowLayer.vue'
 
 interface ShellContext {
@@ -182,6 +183,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     />
 
     <WindowLayer />
+    <DesktopServices />
 
     <Taskbar
       :apps="launcherApps"
